@@ -12,7 +12,27 @@
 <body>
   <main>
     <h1>Just Type</h1>
-    <p id="text"></p>
+    <div id="modes">
+      <button data-type="time" data-value="15">15s</button>
+      <button data-type="time" data-value="30" class="active">30s</button>
+      <button data-type="time" data-value="60">60s</button>
+      <span class="divider"></span>
+      <button data-type="words" data-value="10">10 words</button>
+      <button data-type="words" data-value="25">25 words</button>
+      <button data-type="words" data-value="custom">custom</button>
+    </div>
+    <p id="status"></p>
+    <div id="text"></div>
+    <section id="result" hidden>
+      <dl>
+        <div class="big"><dt>wpm</dt><dd id="r-wpm"></dd></div>
+        <div><dt>raw wpm</dt><dd id="r-raw"></dd></div>
+        <div><dt>accuracy</dt><dd id="r-acc"></dd></div>
+        <div><dt>time</dt><dd id="r-time"></dd></div>
+        <div><dt>words typed</dt><dd id="r-words"></dd></div>
+      </dl>
+      <p id="r-note"></p>
+    </section>
     <p id="hint"></p>
   </main>
   <script src="script.js"></script>
