@@ -8,6 +8,8 @@ const WORDS = ("the be to of and a in that have i it for not on with he as you d
 const STORAGE_KEY = "justtype-results";
 const $ = (id) => document.getElementById(id);
 const textBox = $("text");
+const stage = $("stage");
+const spot = $("spot");
 const statusBox = $("status");
 const hintBox = $("hint");
 const resultBox = $("result");
@@ -24,6 +26,7 @@ let correctKeys = 0;  // key presses that were right when pressed (for accuracy)
 let startTime = null; // set on the first key press
 let timerId = null;
 let finished = false;
+let restartReady = false; // true after Tab, waiting for Enter
 
 function randomWords(n) {
   const list = [];
@@ -34,9 +37,14 @@ function randomWords(n) {
   return list;
 }
 
+function idleHint() {
+  return finished ? "Press Tab, then Enter, to go again." : "Start typing to begin. Tab, then Enter, restarts.";
+}
+
 function newTest() {
   clearInterval(timerId);
   finished = false;
+  restartReady = false;
   startTime = null;
   pos = 0;
   totalKeys = 0;
@@ -63,10 +71,10 @@ function newTest() {
     letters.push(span);
   }
   letters[0].classList.add("current");
-  textBox.scrollTop = 0;
-  textBox.hidden = false;
+  stage.hidden = false;
   resultBox.hidden = true;
-  hintBox.textContent = "Start typing to begin. Tab restarts.";
+  hintBox.textContent = idleHint();
+  scrollToCaret();
   showStatus();
 }
 
@@ -96,9 +104,15 @@ function tick() {
 
 // Keep the current line in the middle of the 3-line window
 function scrollToCaret() {
+  if (finished || !letters[pos]) return;
   const line = parseFloat(getComputedStyle(textBox).lineHeight);
   const row = Math.round(letters[pos].offsetTop / line);
   textBox.scrollTop = Math.max(0, (row - 1) * line);
+
+  // Move the spotlight to the letter you are on
+  const l = letters[pos];
+  spot.style.setProperty("--sx", textBox.offsetLeft + l.offsetLeft + l.offsetWidth / 2 + "px");
+  spot.style.setProperty("--sy", textBox.offsetTop + l.offsetTop - textBox.scrollTop + l.offsetHeight / 2 + "px");
 }
 
 function loadResults() {
@@ -166,30 +180,52 @@ function finish() {
     ? "Saved to your stats."
     : "Could not save this result: your browser is blocking or has full storage.";
 
-  textBox.hidden = true;
+  stage.hidden = true;
   resultBox.hidden = false;
   statusBox.textContent = "";
-  hintBox.textContent = "Press Tab to go again.";
+  hintBox.textContent = idleHint();
+}
+
+function eraseOne() {
+  if (pos === 0) return;
+  letters[pos].classList.remove("current");
+  pos--;
+  letters[pos].className = "current"; // clears right/wrong
+}
+
+// Ctrl+Backspace: erase back to the start of the word (or the previous word)
+function eraseWord() {
+  while (pos > 0 && target[pos - 1] === " ") eraseOne();
+  while (pos > 0 && target[pos - 1] !== " ") eraseOne();
 }
 
 document.addEventListener("keydown", (event) => {
+  // Tab, then Enter, starts a new test
   if (event.key === "Tab") {
     event.preventDefault();
-    newTest();
+    restartReady = true;
+    hintBox.textContent = "Press Enter to start a new test.";
     return;
+  }
+  if (restartReady) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      newTest();
+      return;
+    }
+    restartReady = false; // any other key cancels
+    hintBox.textContent = idleHint();
   }
   if (finished) return;
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
 
   if (event.key === "Backspace") {
-    if (pos > 0) {
-      letters[pos].classList.remove("current");
-      pos--;
-      letters[pos].className = "current"; // clears right/wrong
-      scrollToCaret();
-    }
+    if (event.ctrlKey || event.altKey) eraseWord();
+    else eraseOne();
+    scrollToCaret();
+    showStatus();
     return;
   }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
 
   if (event.key.length !== 1) return; // only letters, numbers, punctuation, space
   event.preventDefault();
@@ -228,5 +264,8 @@ modeButtons.forEach((button) => {
     newTest();
   });
 });
+
+window.addEventListener("resize", scrollToCaret);
+document.fonts.ready.then(scrollToCaret);
 
 newTest();

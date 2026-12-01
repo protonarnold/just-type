@@ -42,7 +42,31 @@ h1 { margin: 0 0 1.25rem; font-size: 1rem; font-weight: 500; }
 
 #status { margin: 0 0 0.75rem; min-height: 1.5em; font-size: 1.25rem; color: var(--caret); }
 
-/* The text window shows 3 lines and scrolls as you type */
+/* The stage: a dim room with a spotlight that follows the letter you are on */
+@property --sx { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sy { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+#stage {
+  position: relative;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--paper);
+}
+#spot {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 4.5rem at var(--sx) var(--sy), rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)),
+    radial-gradient(circle 11rem at var(--sx) var(--sy), rgba(255, 255, 255, 0.35), rgba(20, 28, 40, 0.16));
+  transition: --sx 120ms ease-out, --sy 120ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  #spot { transition: none; }
+}
+
+/* The text shows 3 lines and scrolls as you type */
 #text {
   position: relative;
   height: 5.7em;
@@ -52,8 +76,13 @@ h1 { margin: 0 0 1.25rem; font-size: 1rem; font-weight: 500; }
   color: var(--faint);
 }
 #text span.correct { color: var(--ink); }
-#text span.wrong { color: var(--wrong); background: rgba(214, 51, 108, 0.12); }
-#text span.current { box-shadow: inset 2px 0 0 var(--caret); }
+#text span.wrong { color: var(--wrong); background: rgba(214, 51, 108, 0.18); }
+#text span.current {
+  color: var(--ink);
+  background: rgba(47, 91, 234, 0.16);
+  box-shadow: inset 2px 0 0 var(--caret);
+  border-radius: 2px;
+}
 
 /* Results */
 #result[hidden] { display: none; }
