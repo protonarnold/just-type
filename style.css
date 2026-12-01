@@ -1,0 +1,61 @@
+:root {
+  --paper: #e9edf0;
+  --ink: #1b2430;
+  --faint: #647182;
+  --wrong: #d6336c;
+  --caret: #2f5bea;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Spline Sans Mono", ui-monospace, Consolas, monospace;
+}
+
+main {
+  width: 100%;
+  max-width: 44rem;
+}
+
+h1 {
+  margin: 0 0 2.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* The sentence: faint until you type each letter */
+#text {
+  margin: 0;
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  line-height: 1.9;
+  color: var(--faint);
+}
+
+#text span.correct {
+  color: var(--ink);
+}
+
+#text span.wrong {
+  color: var(--wrong);
+  background: rgba(214, 51, 108, 0.12);
+}
+
+/* The caret: a thin line on the left of the next letter to type */
+#text span.current {
+  box-shadow: inset 2px 0 0 var(--caret);
+}
+
+#hint {
+  margin: 2.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--faint);
+}
