@@ -1,12 +1,38 @@
-// The 100 most common English words, all lowercase
+// ===== Word list: the 100 most common English words, all lowercase =====
 const WORDS = ("the be to of and a in that have i it for not on with he as you do at this but his by from " +
   "they we say her she or an will my one all would there their what so up out if about who get which go " +
   "me when make can like time no just him know take people into year your good some could them see other " +
   "than then now look only come its over think also back after use two how our work first well way even " +
   "new want because any these give day most us").split(" ");
 
-const STORAGE_KEY = "justtype-results";
+// ===== Storage helpers (every read and write is wrapped so it can never crash the app) =====
+const USERS_KEY = "justtype-users";
+const CURRENT_KEY = "justtype-current";
+const RESULTS_KEY = "justtype-results";
+const THEME_KEY = "justtype-theme";
+const SOUND_KEY = "justtype-sound";
+
 const $ = (id) => document.getElementById(id);
+const round2 = (n) => Math.round(n * 100) / 100;
+
+function readArray(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    return [];
+  }
+}
+function writeJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (error) { return false; }
+}
+function getItem(key) {
+  try { return localStorage.getItem(key); } catch (error) { return null; }
+}
+function setItem(key, value) {
+  try { localStorage.setItem(key, value); } catch (error) { /* ignore */ }
+}
+
 const textBox = $("text");
 const stage = $("stage");
 const spot = $("spot");
@@ -14,12 +40,203 @@ const statusBox = $("status");
 const hintBox = $("hint");
 const resultBox = $("result");
 const modeButtons = document.querySelectorAll("#modes button");
-const round2 = (n) => Math.round(n * 100) / 100;
 
+// ===== Theme (light / dark) =====
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme-btn").textContent = theme === "dark" ? "light mode" : "dark mode";
+  setItem(THEME_KEY, theme);
+}
+$("theme-btn").addEventListener("click", (event) => {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  event.currentTarget.blur();
+});
+applyTheme(getItem(THEME_KEY) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+
+// ===== Keyboard sound: a synthesized "click" plus a low "thock" =====
+let soundOn = getItem(SOUND_KEY) === "on";
+let audioCtx = null;
+let noise = null;
+
+function showSoundState() {
+  const button = $("sound-btn");
+  button.textContent = soundOn ? "sound: on" : "sound: off";
+  button.classList.toggle("on", soundOn);
+  button.setAttribute("aria-pressed", soundOn);
+}
+
+function playClick(deep) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+      noise = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.05), audioCtx.sampleRate);
+      const data = noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const jitter = 0.9 + Math.random() * 0.2; // every key sounds a little different
+
+    const click = audioCtx.createBufferSource();
+    click.buffer = noise;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = (deep ? 1800 : 3000) * jitter;
+    filter.Q.value = 1.1;
+    const clickGain = audioCtx.createGain();
+    clickGain.gain.setValueAtTime(0.5, t);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    click.connect(filter);
+    filter.connect(clickGain);
+    clickGain.connect(audioCtx.destination);
+    click.start(t);
+
+    const osc = audioCtx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime((deep ? 120 : 180) * jitter, t);
+    osc.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+    const thump = audioCtx.createGain();
+    thump.gain.setValueAtTime(0.4, t);
+    thump.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(thump);
+    thump.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.11);
+  } catch (error) { /* sound is optional, never break typing */ }
+}
+
+$("sound-btn").addEventListener("click", (event) => {
+  soundOn = !soundOn;
+  setItem(SOUND_KEY, soundOn ? "on" : "off");
+  showSoundState();
+  playClick(false); // a sample so you can hear it
+  event.currentTarget.blur();
+});
+
+// ===== Profiles (saved in this browser only) =====
+let user = null;
+
+const allUsers = () => readArray(USERS_KEY).filter((u) => typeof u === "string");
+
+function renderUser() {
+  const button = $("user-btn");
+  button.innerHTML = "";
+  button.hidden = !user;
+  if (!user) return;
+  const avatar = document.createElement("span");
+  avatar.className = "avatar";
+  avatar.textContent = user[0].toUpperCase();
+  button.append(avatar, user);
+}
+
+function setCurrent(name) {
+  user = name;
+  setItem(CURRENT_KEY, name);
+  renderUser();
+  newTest();
+}
+
+function createUser(name) {
+  if (!/^\w{3,16}$/.test(name)) return "Use 3 to 16 letters, numbers or underscores.";
+  if (allUsers().some((u) => u.toLowerCase() === name.toLowerCase())) return "That username is already taken.";
+  if (!writeJSON(USERS_KEY, [...allUsers(), name])) return "Could not save: your browser is blocking storage.";
+  setCurrent(name);
+  return "";
+}
+
+function loginUser(name) {
+  const found = allUsers().find((u) => u.toLowerCase() === name.toLowerCase());
+  if (!found) return "No profile with that name yet. Create it instead.";
+  setCurrent(found);
+  return "";
+}
+
+function openLogin() {
+  $("login-error").textContent = "";
+  $("login-name").value = "";
+  if (!$("login").open) $("login").showModal();
+  $("login-name").focus();
+}
+
+function submitLogin(action) {
+  const name = $("login-name").value.trim();
+  const error = action === "login" ? loginUser(name) : createUser(name);
+  $("login-error").textContent = error;
+  if (!error) $("login").close();
+}
+
+$("login-form").addEventListener("submit", (event) => { event.preventDefault(); submitLogin("create"); });
+$("login-existing").addEventListener("click", () => submitLogin("login"));
+$("login").addEventListener("cancel", (event) => { if (!user) event.preventDefault(); }); // login is required
+
+// ===== Stats (always calculated from the saved list of tests) =====
+function userRecords() {
+  return readArray(RESULTS_KEY).filter((r) =>
+    r && r.user === user && (r.mode === "time" || r.mode === "words") &&
+    [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped, r.target].every((n) => Number.isFinite(n)));
+}
+
+function computeStats(records) {
+  const sum = (key) => records.reduce((total, r) => total + r[key], 0);
+  const avg = (key) => (records.length ? sum(key) / records.length : null);
+  return {
+    tests: records.length,
+    words: sum("wordsTyped"),
+    seconds: sum("seconds"),
+    best: records.length ? Math.max(...records.map((r) => r.wpm)) : null,
+    avgWpm: avg("wpm"),
+    avgRaw: avg("rawWpm"),
+    avgAcc: avg("accuracy")
+  };
+}
+
+function fmtTime(total) {
+  const sec = Math.round(total);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return (h ? h + "h " : "") + (h || m ? m + "m " : "") + (sec % 60) + "s";
+}
+
+function openStats() {
+  const records = userRecords();
+  const s = computeStats(records);
+  const one = (n) => (n === null ? "—" : Math.round(n * 10) / 10);
+  const items = [
+    ["tests completed", s.tests],
+    ["words typed", s.words],
+    ["highest wpm", one(s.best)],
+    ["average wpm", one(s.avgWpm)],
+    ["average raw wpm", one(s.avgRaw)],
+    ["average accuracy", s.avgAcc === null ? "—" : one(s.avgAcc) + "%"],
+    ["time typing", fmtTime(s.seconds)]
+  ];
+  $("stats-title").textContent = user + "'s stats";
+  $("stats-grid").innerHTML = items.map((i) => "<div><dt>" + i[0] + "</dt><dd>" + i[1] + "</dd></div>").join("");
+  const recent = records.slice(-8).reverse();
+  $("stats-rows").innerHTML = recent.length
+    ? recent.map((r) => "<tr><td>" + new Date(r.date).toLocaleDateString() + "</td><td>" +
+        (r.mode === "time" ? r.target + "s" : r.target + " words") + "</td><td>" + r.wpm + "</td><td>" +
+        r.rawWpm + "</td><td>" + r.accuracy + "%</td></tr>").join("")
+    : '<tr><td colspan="5">No tests yet. Finish one to see it here.</td></tr>';
+  $("stats").showModal();
+}
+
+$("user-btn").addEventListener("click", openStats);
+$("stats-close").addEventListener("click", () => $("stats").close());
+$("logout").addEventListener("click", () => {
+  user = null;
+  setItem(CURRENT_KEY, "");
+  renderUser();
+  $("stats").close();
+  newTest();
+  openLogin();
+});
+
+// ===== The typing test =====
 let mode = { type: "time", value: 30 }; // "time" = seconds, "words" = word count
-
-// State of the current test
 let words = [], target = "", wordEnds = [], letters = [];
+let activeWord = null;
 let pos = 0;          // characters typed so far
 let totalKeys = 0;    // every key pressed, right or wrong, even if fixed later (for raw wpm)
 let correctKeys = 0;  // key presses that were right when pressed (for accuracy)
@@ -49,12 +266,12 @@ function newTest() {
   pos = 0;
   totalKeys = 0;
   correctKeys = 0;
+  activeWord = null;
 
   words = randomWords(mode.type === "time" ? 300 : mode.value);
   target = words.join(" ");
 
-  // wordEnds[i] = how many characters must be typed for word i to count as finished
-  // (the word plus the space after it; the last word has no space)
+  // wordEnds[i] = characters that must be typed for word i to count as finished (the word plus its space)
   wordEnds = [];
   let running = 0;
   words.forEach((w, i) => {
@@ -62,15 +279,22 @@ function newTest() {
     wordEnds.push(running);
   });
 
+  // Each word gets its own box, so the current word can be highlighted
   textBox.innerHTML = "";
   letters = [];
-  for (const char of target) {
-    const span = document.createElement("span");
-    span.textContent = char;
-    textBox.appendChild(span);
-    letters.push(span);
-  }
+  words.forEach((w, i) => {
+    const box = document.createElement("span");
+    box.className = "word";
+    for (const char of (i < words.length - 1 ? w + " " : w)) {
+      const span = document.createElement("span");
+      span.textContent = char;
+      box.appendChild(span);
+      letters.push(span);
+    }
+    textBox.appendChild(box);
+  });
   letters[0].classList.add("current");
+
   stage.hidden = false;
   resultBox.hidden = true;
   hintBox.textContent = idleHint();
@@ -102,37 +326,27 @@ function tick() {
   else showStatus();
 }
 
-// Keep the current line in the middle of the 3-line window
+// Scroll so the current line is in the middle, highlight the current word, and move the spotlight
 function scrollToCaret() {
   if (finished || !letters[pos]) return;
+  const l = letters[pos];
   const line = parseFloat(getComputedStyle(textBox).lineHeight);
-  const row = Math.round(letters[pos].offsetTop / line);
+  const row = Math.round(l.offsetTop / line);
   textBox.scrollTop = Math.max(0, (row - 1) * line);
 
-  // Move the spotlight to the letter you are on
-  const l = letters[pos];
+  const word = l.parentElement;
+  if (word !== activeWord) {
+    if (activeWord) activeWord.classList.remove("active");
+    word.classList.add("active");
+    activeWord = word;
+  }
+
   spot.style.setProperty("--sx", textBox.offsetLeft + l.offsetLeft + l.offsetWidth / 2 + "px");
   spot.style.setProperty("--sy", textBox.offsetTop + l.offsetTop - textBox.scrollTop + l.offsetHeight / 2 + "px");
 }
 
-function loadResults() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(data) ? data : [];
-  } catch (error) {
-    return [];
-  }
-}
-
 function saveResult(record) {
-  try {
-    const all = loadResults();
-    all.push(record);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-    return true;
-  } catch (error) {
-    return false;
-  }
+  return writeJSON(RESULTS_KEY, [...readArray(RESULTS_KEY), record]);
 }
 
 function finish() {
@@ -159,7 +373,8 @@ function finish() {
     start = wordEnds[i];
   }
 
-  const saved = saveResult({
+  const saved = user && saveResult({
+    user,
     date: new Date().toISOString(),
     mode: mode.type,
     target: mode.value,
@@ -177,8 +392,8 @@ function finish() {
   $("r-time").textContent = (mode.type === "time" ? seconds : seconds.toFixed(1)) + "s";
   $("r-words").textContent = wordsTyped + " (" + correctWords + " correct)";
   $("r-note").textContent = saved
-    ? "Saved to your stats."
-    : "Could not save this result: your browser is blocking or has full storage.";
+    ? "Saved to " + user + "'s stats."
+    : "Could not save this result. Check that you are logged in and your browser allows storage.";
 
   stage.hidden = true;
   resultBox.hidden = false;
@@ -200,6 +415,8 @@ function eraseWord() {
 }
 
 document.addEventListener("keydown", (event) => {
+  if (document.querySelector("dialog[open]")) return; // typing inside a popup
+
   // Tab, then Enter, starts a new test
   if (event.key === "Tab") {
     event.preventDefault();
@@ -216,17 +433,18 @@ document.addEventListener("keydown", (event) => {
     restartReady = false; // any other key cancels
     hintBox.textContent = idleHint();
   }
-  if (finished) return;
+  if (finished || !user) return;
 
   if (event.key === "Backspace") {
+    event.preventDefault();
     if (event.ctrlKey || event.altKey) eraseWord();
     else eraseOne();
+    playClick(true);
     scrollToCaret();
     showStatus();
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-
   if (event.key.length !== 1) return; // only letters, numbers, punctuation, space
   event.preventDefault();
 
@@ -236,6 +454,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (timeIsUp()) { finish(); return; } // too late: ignore this key
 
+  playClick(event.key === " ");
   totalKeys++;
   const right = event.key === target[pos];
   if (right) correctKeys++;
@@ -265,7 +484,13 @@ modeButtons.forEach((button) => {
   });
 });
 
+// ===== Start =====
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
+const saved = getItem(CURRENT_KEY);
+user = allUsers().includes(saved) ? saved : null;
+renderUser();
+showSoundState();
 newTest();
+if (!user) openLogin();

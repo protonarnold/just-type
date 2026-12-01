@@ -10,8 +10,16 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header>
+    <a class="logo" href="./">just<span>type</span></a>
+    <div class="tools">
+      <button id="sound-btn" class="ghost" aria-pressed="false">sound: off</button>
+      <button id="theme-btn" class="ghost">dark mode</button>
+      <button id="user-btn" class="ghost user" hidden></button>
+    </div>
+  </header>
+
   <main>
-    <h1>Just Type</h1>
     <div id="modes">
       <button data-type="time" data-value="15">15s</button>
       <button data-type="time" data-value="30" class="active">30s</button>
@@ -38,6 +46,39 @@
     </section>
     <p id="hint"></p>
   </main>
+
+  <footer>v3 &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+
+  <dialog id="login">
+    <h2>Welcome to Just Type</h2>
+    <p class="muted">Choose a username to start saving your stats.</p>
+    <form id="login-form" autocomplete="off">
+      <input id="login-name" maxlength="16" placeholder="username" aria-label="Username" spellcheck="false">
+      <p id="login-error" class="error" role="alert"></p>
+      <div class="row">
+        <button type="submit" class="primary">Create profile</button>
+        <button type="button" id="login-existing" class="secondary">Log in</button>
+      </div>
+    </form>
+    <p class="muted small">Profiles are saved in this browser only, and each username can be created once.</p>
+  </dialog>
+
+  <dialog id="stats">
+    <h2 id="stats-title"></h2>
+    <dl id="stats-grid"></dl>
+    <h3>Recent tests</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>date</th><th>mode</th><th>wpm</th><th>raw</th><th>acc</th></tr></thead>
+        <tbody id="stats-rows"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button id="stats-close" class="primary">Close</button>
+      <button id="logout" class="secondary">Log out</button>
+    </div>
+  </dialog>
+
   <script src="script.js"></script>
 </body>
 </html>
