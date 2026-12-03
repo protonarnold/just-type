@@ -359,13 +359,9 @@ function scrollToCaret() {
   spot.style.setProperty("--sx", textBox.offsetLeft + l.offsetLeft + l.offsetWidth / 2 + "px");
   spot.style.setProperty("--sy", textBox.offsetTop + l.offsetTop - textBox.scrollTop + l.offsetHeight / 2 + "px");
 
-  // Glide the caret to the letter; on a new line jump straight there instead of sliding across
-  const jump = row !== lastRow;
-  lastRow = row;
-  if (jump) caret.style.transition = "none";
+  // Glide the caret to the letter (it also glides to the next line, like Monkeytype)
   caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft) + "px," +
     (textBox.offsetTop + l.offsetTop - textBox.scrollTop) + "px)";
-  if (jump) { void caret.offsetWidth; caret.style.transition = ""; }
   caret.classList.add("typing"); // solid while you type, pulses when you pause
   clearTimeout(caretTimer);
   caretTimer = setTimeout(() => caret.classList.remove("typing"), 700);
