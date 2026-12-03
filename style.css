@@ -86,7 +86,19 @@ footer { padding: 1rem; text-align: center; font-size: 0.75rem; color: var(--fai
 .word.active { background: var(--chip); box-shadow: inset 0 -2px 0 var(--accent); }
 #text span.correct { color: var(--ink); }
 #text span.wrong { color: var(--wrong); background: var(--wrong-bg); }
-#text span.current { color: var(--ink); background: var(--chip); box-shadow: inset 2px 0 0 var(--accent); border-radius: 2px; }
+#text span.current { color: var(--ink); }
+
+/* The caret glides from letter to letter, pulses softly when idle and stays solid while you type */
+#caret {
+  position: absolute; top: 0; left: 0; z-index: 2; width: 3px; margin-left: -1px;
+  border-radius: 2px; background: var(--accent); pointer-events: none;
+  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: caret-pulse 1.2s ease-in-out infinite;
+}
+#caret.typing { animation: none; }
+@keyframes caret-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { #caret { transition: none; animation: none; } }
 
 /* Results */
 #result dl { display: flex; flex-wrap: wrap; gap: 1.5rem 2.5rem; margin: 0; }
@@ -94,6 +106,9 @@ footer { padding: 1rem; text-align: center; font-size: 0.75rem; color: var(--fai
 #result dd, #stats dd { margin: 0; font-size: 1.75rem; font-weight: 500; }
 #result .big dd { font-size: 4rem; line-height: 1.1; color: var(--accent); }
 #result p { margin: 1.5rem 0 0; font-size: 0.875rem; color: var(--faint); }
+#nav { display: flex; justify-content: center; gap: 0.5rem; margin-top: 1.5rem; }
+.secondary:hover:not(:disabled) { background: var(--line); }
+.secondary:disabled { opacity: 0.4; cursor: default; }
 #hint { margin: 2rem 0 0; text-align: center; font-size: 0.875rem; color: var(--faint); }
 
 /* Popups */

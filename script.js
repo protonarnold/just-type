@@ -36,6 +36,7 @@ function setItem(key, value) {
 const textBox = $("text");
 const stage = $("stage");
 const spot = $("spot");
+const caret = $("caret");
 const statusBox = $("status");
 const hintBox = $("hint");
 const resultBox = $("result");
@@ -244,6 +245,10 @@ let startTime = null; // set on the first key press
 let timerId = null;
 let finished = false;
 let restartReady = false; // true after Tab, waiting for Enter
+let testLog = [];  // the tests you have seen, so you can go back to one
+let logIndex = -1; // which entry of testLog is on screen
+let lastRow = -1;  // line the caret was on
+let caretTimer = null;
 
 function randomWords(n) {
   const list = [];
@@ -258,7 +263,7 @@ function idleHint() {
   return finished ? "Press Tab, then Enter, to go again." : "Start typing to begin. Tab, then Enter, restarts.";
 }
 
-function newTest() {
+function newTest(reuse) {
   clearInterval(timerId);
   finished = false;
   restartReady = false;
@@ -267,8 +272,16 @@ function newTest() {
   totalKeys = 0;
   correctKeys = 0;
   activeWord = null;
+  lastRow = -1;
 
-  words = randomWords(mode.type === "time" ? 300 : mode.value);
+  if (reuse) {
+    words = reuse; // coming back to an earlier test
+  } else {
+    words = randomWords(mode.type === "time" ? 300 : mode.value);
+    testLog.push({ type: mode.type, value: mode.value, words });
+    if (testLog.length > 50) testLog.shift();
+    logIndex = testLog.length - 1;
+  }
   target = words.join(" ");
 
   // wordEnds[i] = characters that must be typed for word i to count as finished (the word plus its space)
@@ -298,6 +311,8 @@ function newTest() {
   stage.hidden = false;
   resultBox.hidden = true;
   hintBox.textContent = idleHint();
+  $("prev-btn").disabled = logIndex <= 0;
+  $("next-btn").className = "secondary";
   scrollToCaret();
   showStatus();
 }
@@ -343,6 +358,18 @@ function scrollToCaret() {
 
   spot.style.setProperty("--sx", textBox.offsetLeft + l.offsetLeft + l.offsetWidth / 2 + "px");
   spot.style.setProperty("--sy", textBox.offsetTop + l.offsetTop - textBox.scrollTop + l.offsetHeight / 2 + "px");
+
+  // Glide the caret to the letter; on a new line jump straight there instead of sliding across
+  const jump = row !== lastRow;
+  lastRow = row;
+  if (jump) caret.style.transition = "none";
+  caret.style.height = l.offsetHeight + "px";
+  caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft) + "px," +
+    (textBox.offsetTop + l.offsetTop - textBox.scrollTop) + "px)";
+  if (jump) { void caret.offsetWidth; caret.style.transition = ""; }
+  caret.classList.add("typing"); // solid while you type, pulses when you pause
+  clearTimeout(caretTimer);
+  caretTimer = setTimeout(() => caret.classList.remove("typing"), 700);
 }
 
 function saveResult(record) {
@@ -397,6 +424,7 @@ function finish() {
 
   stage.hidden = true;
   resultBox.hidden = false;
+  $("next-btn").className = "primary";
   statusBox.textContent = "";
   hintBox.textContent = idleHint();
 }
@@ -427,7 +455,7 @@ document.addEventListener("keydown", (event) => {
   if (restartReady) {
     if (event.key === "Enter") {
       event.preventDefault();
-      newTest();
+      nextTest();
       return;
     }
     restartReady = false; // any other key cancels
@@ -475,14 +503,48 @@ modeButtons.forEach((button) => {
       const answer = parseInt(prompt("How many words? (10 to 500)"), 10);
       if (!(answer >= 10 && answer <= 500)) { button.blur(); return; }
       value = answer;
-      button.textContent = "custom " + answer;
     }
     mode = { type: button.dataset.type, value: Number(value) };
-    modeButtons.forEach((b) => b.classList.toggle("active", b === button));
+    markMode();
     button.blur(); // so the space bar doesn't "click" the button again
     newTest();
   });
 });
+
+// ===== Previous / next test =====
+function markMode() {
+  let matched = false;
+  modeButtons.forEach((b) => {
+    const on = b.dataset.type === mode.type && Number(b.dataset.value) === mode.value;
+    b.classList.toggle("active", on);
+    matched = matched || on;
+  });
+  const custom = [...modeButtons].find((b) => b.dataset.value === "custom");
+  if (!matched && custom) {
+    custom.classList.add("active");
+    custom.textContent = "custom " + mode.value;
+  }
+}
+
+function loadEntry(entry) {
+  mode = { type: entry.type, value: entry.value };
+  markMode();
+  newTest(entry.words);
+}
+
+// Next: go forward if you stepped back, otherwise start a brand new test
+function nextTest() {
+  if (logIndex < testLog.length - 1) loadEntry(testLog[++logIndex]);
+  else newTest();
+}
+
+// Previous: bring back the text of the test before this one
+function previousTest() {
+  if (logIndex > 0) loadEntry(testLog[--logIndex]);
+}
+
+$("next-btn").addEventListener("click", (event) => { nextTest(); event.currentTarget.blur(); });
+$("prev-btn").addEventListener("click", (event) => { previousTest(); event.currentTarget.blur(); });
 
 // ===== Start =====
 window.addEventListener("resize", scrollToCaret);
