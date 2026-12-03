@@ -424,16 +424,23 @@ function finish() {
   hintBox.textContent = idleHint();
 }
 
+// Backspace. Like Monkeytype, you can only go back into the previous word if it has a mistake
 function eraseOne() {
   if (pos === 0) return;
+  if (target[pos - 1] === " ") {
+    const previous = Array.from(letters[pos - 1].parentElement.children);
+    if (previous.every((l) => l.classList.contains("correct"))) return; // that word is done
+  }
   letters[pos].classList.remove("current");
   pos--;
   letters[pos].className = "current"; // clears right/wrong
 }
 
-// Ctrl+Backspace: erase back to the start of the word (or the previous word)
+// Ctrl+Backspace: erase the word you are on (and a previous word only if it has a mistake)
 function eraseWord() {
-  while (pos > 0 && target[pos - 1] === " ") eraseOne();
+  const before = pos;
+  eraseOne();
+  if (pos === before) return; // blocked, so stop here
   while (pos > 0 && target[pos - 1] !== " ") eraseOne();
 }
 
