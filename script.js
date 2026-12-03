@@ -35,7 +35,6 @@ function setItem(key, value) {
 
 const textBox = $("text");
 const stage = $("stage");
-const spot = $("spot");
 const caret = $("caret");
 const statusBox = $("status");
 const hintBox = $("hint");
@@ -273,6 +272,7 @@ function newTest(reuse) {
   correctKeys = 0;
   activeWord = null;
   lastRow = -1;
+  document.body.classList.remove("typing");
 
   if (reuse) {
     words = reuse; // coming back to an earlier test
@@ -341,7 +341,7 @@ function tick() {
   else showStatus();
 }
 
-// Scroll so the current line is in the middle, highlight the current word, and move the spotlight
+// Scroll so the current line is in the middle, highlight the current word, and move the caret
 function scrollToCaret() {
   if (finished || !letters[pos]) return;
   const l = letters[pos];
@@ -356,11 +356,10 @@ function scrollToCaret() {
     activeWord = word;
   }
 
-  spot.style.setProperty("--sx", textBox.offsetLeft + l.offsetLeft + l.offsetWidth / 2 + "px");
-  spot.style.setProperty("--sy", textBox.offsetTop + l.offsetTop - textBox.scrollTop + l.offsetHeight / 2 + "px");
-
   // Glide the caret to the letter (it also glides to the next line, like Monkeytype)
-  caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft) + "px," +
+  const dash = l.offsetWidth * 0.6; // a short dash centered under the letter
+  caret.style.width = dash + "px";
+  caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft + (l.offsetWidth - dash) / 2) + "px," +
     (textBox.offsetTop + l.offsetTop - textBox.scrollTop) + "px)";
   caret.classList.add("typing"); // solid while you type, pulses when you pause
   clearTimeout(caretTimer);
@@ -375,6 +374,7 @@ function finish() {
   if (finished) return; // a test can only be finished and saved once
   finished = true;
   clearInterval(timerId);
+  document.body.classList.remove("typing");
 
   // Time mode lasts exactly the chosen time; words mode uses the real time taken
   const seconds = mode.type === "time" ? mode.value : Math.max((performance.now() - startTime) / 1000, 1);
@@ -444,6 +444,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Tab") {
     event.preventDefault();
     restartReady = true;
+    document.body.classList.remove("typing"); // show the hint
     hintBox.textContent = "Press Enter to start a new test.";
     return;
   }
@@ -473,6 +474,7 @@ document.addEventListener("keydown", (event) => {
 
   if (startTime === null) {
     startTime = performance.now(); // the first key starts the clock
+    document.body.classList.add("typing"); // fade the rest of the page
     timerId = setInterval(tick, 100);
   }
   if (timeIsUp()) { finish(); return; } // too late: ignore this key
@@ -540,6 +542,8 @@ function previousTest() {
 
 $("next-btn").addEventListener("click", (event) => { nextTest(); event.currentTarget.blur(); });
 $("prev-btn").addEventListener("click", (event) => { previousTest(); event.currentTarget.blur(); });
+
+document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
 window.addEventListener("resize", scrollToCaret);

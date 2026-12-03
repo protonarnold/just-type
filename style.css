@@ -53,37 +53,32 @@ footer { padding: 1rem; text-align: center; font-size: 0.7rem; color: var(--fain
 
 #status { margin: 0 0 0.75rem; min-height: 1.5em; font-size: 1.25rem; color: var(--accent); }
 
-/* The text, with a soft spotlight behind the letter you are on */
-@property --sx { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --sy { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* The text: faint until typed. The word you are on is a little brighter */
 #stage { --fs: clamp(1.4rem, 3vw, 2rem); position: relative; }
-#spot {
-  position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle 8rem at var(--sx) var(--sy), color-mix(in srgb, var(--accent) 12%, transparent), transparent);
-  transition: --sx 120ms ease-out, --sy 120ms ease-out;
-}
 #text {
   position: relative; display: flex; flex-wrap: wrap; align-content: flex-start;
   height: 5.7em; overflow: hidden; font-size: var(--fs); line-height: 1.9; color: var(--faint);
 }
 .word { display: flex; }
 .word > span { white-space: pre; }
-.word.active { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+.word.active > span:not(.correct):not(.wrong) { color: color-mix(in srgb, var(--ink) 65%, var(--faint)); }
 #text span.correct { color: var(--ink); }
 #text span.wrong { color: var(--wrong); background: var(--wrong-bg); }
-#text span.current { color: var(--ink); }
 
-/* The caret, Monkeytype style: a thin line that glides to each letter and fades in and out when you pause */
+/* The caret: a short dash under the letter you are on. It glides, and fades in and out when you pause */
 #caret {
-  position: absolute; top: 0; left: 0; z-index: 2; width: calc(var(--fs) * 0.08); margin-left: -1px;
-  height: calc(var(--fs) * 1.25); margin-top: calc(var(--fs) * 0.325);
+  position: absolute; top: 0; left: 0; z-index: 2; height: 3px; margin-top: calc(var(--fs) * 1.5);
   border-radius: 2px; background: var(--accent); pointer-events: none;
-  transition: transform 125ms ease;
+  transition: transform 110ms ease;
   animation: caret-flash 1s infinite;
 }
 #caret.typing { animation: none; }
-@keyframes caret-flash { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { #spot, #caret { transition: none; } #caret { animation: none; } }
+@keyframes caret-flash { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #caret { transition: none; animation: none; } }
+
+/* While you type, everything except the words fades away. Move the mouse to bring it back */
+header, footer, #modes, #nav, #hint { transition: opacity 250ms ease; }
+body.typing header, body.typing footer, body.typing #modes, body.typing #nav, body.typing #hint { opacity: 0; pointer-events: none; }
 
 /* Results */
 #result dl { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; margin: 0; }
