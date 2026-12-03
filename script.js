@@ -363,7 +363,6 @@ function scrollToCaret() {
   const jump = row !== lastRow;
   lastRow = row;
   if (jump) caret.style.transition = "none";
-  caret.style.height = l.offsetHeight + "px";
   caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft) + "px," +
     (textBox.offsetTop + l.offsetTop - textBox.scrollTop) + "px)";
   if (jump) { void caret.offsetWidth; caret.style.transition = ""; }
