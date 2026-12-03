@@ -357,9 +357,7 @@ function scrollToCaret() {
   }
 
   // Glide the caret to the letter (it also glides to the next line, like Monkeytype)
-  const dash = l.offsetWidth * 0.6; // a short dash centered under the letter
-  caret.style.width = dash + "px";
-  caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft + (l.offsetWidth - dash) / 2) + "px," +
+  caret.style.transform = "translate(" + (textBox.offsetLeft + l.offsetLeft) + "px," +
     (textBox.offsetTop + l.offsetTop - textBox.scrollTop) + "px)";
   caret.classList.add("typing"); // solid while you type, pulses when you pause
   clearTimeout(caretTimer);
@@ -436,11 +434,8 @@ function eraseOne() {
   letters[pos].className = "current"; // clears right/wrong
 }
 
-// Ctrl+Backspace: erase the word you are on (and a previous word only if it has a mistake)
+// Ctrl+Backspace: erase only the word you are on. It never goes into a previous word.
 function eraseWord() {
-  const before = pos;
-  eraseOne();
-  if (pos === before) return; // blocked, so stop here
   while (pos > 0 && target[pos - 1] !== " ") eraseOne();
 }
 

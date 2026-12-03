@@ -64,15 +64,16 @@ footer { padding: 1rem; text-align: center; font-size: 0.7rem; color: var(--fain
 #text span.correct { color: var(--ink); }
 #text span.wrong { color: var(--wrong); background: var(--wrong-bg); }
 
-/* The caret: a short dash under the letter you are on. It glides, and fades in and out when you pause */
+/* The caret: a thin vertical line on the left of the letter you are on. It glides, and fades in and out when you pause */
 #caret {
-  position: absolute; top: 0; left: 0; z-index: 2; height: 3px; margin-top: calc(var(--fs) * 1.5);
+  position: absolute; top: 0; left: 0; z-index: 2; width: calc(var(--fs) * 0.08); margin-left: -1px;
+  height: calc(var(--fs) * 1.25); margin-top: calc(var(--fs) * 0.325);
   border-radius: 2px; background: var(--accent); pointer-events: none;
-  transition: transform 110ms ease;
+  transition: transform 125ms ease;
   animation: caret-flash 1s infinite;
 }
 #caret.typing { animation: none; }
-@keyframes caret-flash { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+@keyframes caret-flash { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #caret { transition: none; animation: none; } }
 
 /* While you type, everything except the words fades away. Move the mouse to bring it back */
