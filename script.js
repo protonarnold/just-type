@@ -548,6 +548,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
+$("ver").textContent += " \u00b7 code v8";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 

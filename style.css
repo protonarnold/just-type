@@ -134,3 +134,6 @@ table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 th, td { padding: 0.4rem 0.5rem; text-align: left; border-bottom: 1px solid var(--line); }
 th { font-weight: 400; color: var(--faint); }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
+
+/* Version check shown in the footer: page + code + style */
+#ver::after { content: " \00b7  style v8"; }
