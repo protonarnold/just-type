@@ -135,5 +135,15 @@ th, td { padding: 0.4rem 0.5rem; text-align: left; border-bottom: 1px solid var(
 th { font-weight: 400; color: var(--faint); }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
 
+/* Login tabs */
+.tabs { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1.5rem; }
+.tab {
+  font: inherit; font-size: 0.875rem; color: var(--faint); background: none; border: 0;
+  border-bottom: 2px solid transparent; padding: 0.35rem 0; cursor: pointer;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+#pw-field { margin-top: 1.25rem; }
+
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v8"; }
+#ver::after { content: " \00b7  style v9"; }

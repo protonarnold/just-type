@@ -114,8 +114,23 @@ $("sound-btn").addEventListener("click", (event) => {
   event.currentTarget.blur();
 });
 
-// ===== Profiles (saved in this browser only) =====
+// ===== Accounts =====
+// With a Firebase config in firebase-config.js: real accounts (username + password) and stats saved online.
+// Without it: profiles saved in this browser only.
+const FB = window.JUSTTYPE_FIREBASE;
+const CLOUD = typeof firebase !== "undefined" && !!FB && !!FB.apiKey;
+let fbAuth = null, db = null, uid = null;
+let cloudRecords = [];
+let statsLoadFailed = false;
+if (CLOUD) {
+  firebase.initializeApp(FB);
+  fbAuth = firebase.auth();
+  db = firebase.firestore();
+}
+
 let user = null;
+let loginMode = "create"; // "create" or "login"
+let busy = false;
 
 const allUsers = () => readArray(USERS_KEY).filter((u) => typeof u === "string");
 
@@ -130,6 +145,7 @@ function renderUser() {
   button.append(avatar, user);
 }
 
+// --- Browser-only profiles (used when accounts are not set up) ---
 function setCurrent(name) {
   user = name;
   setItem(CURRENT_KEY, name);
@@ -152,27 +168,107 @@ function loginUser(name) {
   return "";
 }
 
+// --- Real accounts (Firebase). The username becomes a hidden email, so Firebase itself keeps names unique ---
+const emailFor = (name) => name + "@justtype.app";
+
+function cloudError(error) {
+  const code = error && error.code;
+  if (code === "auth/email-already-in-use") return "That username is already taken.";
+  if (code === "auth/weak-password") return "Use a password with at least 6 characters.";
+  if (["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found", "auth/invalid-login-credentials"].includes(code)) {
+    return "Wrong username or password.";
+  }
+  if (code === "auth/too-many-requests") return "Too many attempts. Wait a moment and try again.";
+  if (code === "auth/network-request-failed") return "No connection. Check your internet.";
+  return "Something went wrong. Please try again.";
+}
+
+async function cloudAuth(action, name, password) {
+  if (!/^[a-z0-9_]{3,16}$/.test(name)) return "Use 3 to 16 lowercase letters, numbers or underscores.";
+  if (action !== "login" && password.length < 6) return "Use a password with at least 6 characters.";
+  try {
+    if (action === "login") await fbAuth.signInWithEmailAndPassword(emailFor(name), password);
+    else await fbAuth.createUserWithEmailAndPassword(emailFor(name), password);
+    return "";
+  } catch (error) {
+    return cloudError(error);
+  }
+}
+
+async function loadCloudRecords() {
+  try {
+    const snapshot = await db.collection("results").where("uid", "==", uid).get();
+    cloudRecords = snapshot.docs.map((d) => d.data()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return true;
+  } catch (error) {
+    cloudRecords = [];
+    return false;
+  }
+}
+
+if (CLOUD) {
+  // Runs on page load (stays logged in) and after every log in or log out
+  fbAuth.onAuthStateChanged(async (account) => {
+    if (account) {
+      uid = account.uid;
+      user = account.email.split("@")[0];
+      statsLoadFailed = !(await loadCloudRecords());
+      renderUser();
+      newTest();
+      if ($("login").open) $("login").close();
+    } else {
+      uid = null;
+      user = null;
+      cloudRecords = [];
+      renderUser();
+      newTest();
+      openLogin();
+    }
+  });
+}
+
+// --- The login popup ---
+function setLoginMode(mode) {
+  loginMode = mode;
+  $("tab-create").classList.toggle("active", mode === "create");
+  $("tab-login").classList.toggle("active", mode === "login");
+  $("login-submit").textContent = mode === "login" ? "Log in" : "Create account";
+  $("login-pass").autocomplete = mode === "login" ? "current-password" : "new-password";
+  $("login-error").textContent = "";
+}
+
 function openLogin() {
   $("login-error").textContent = "";
   $("login-name").value = "";
+  $("login-pass").value = "";
   if (!$("login").open) $("login").showModal();
   $("login-name").focus();
 }
 
-function submitLogin(action) {
-  const name = $("login-name").value.trim();
-  const error = action === "login" ? loginUser(name) : createUser(name);
+async function submitLogin() {
+  if (busy) return;
+  const raw = $("login-name").value.trim();
+  const name = CLOUD ? raw.toLowerCase() : raw;
+  busy = true;
+  $("login-submit").disabled = true;
+  $("login-error").textContent = "";
+  const error = CLOUD
+    ? await cloudAuth(loginMode, name, $("login-pass").value)
+    : (loginMode === "login" ? loginUser(name) : createUser(name));
   $("login-error").textContent = error;
-  if (!error) $("login").close();
+  busy = false;
+  $("login-submit").disabled = false;
+  if (!error && !CLOUD) $("login").close(); // with accounts, the sign-in listener closes it
 }
 
-$("login-form").addEventListener("submit", (event) => { event.preventDefault(); submitLogin("create"); });
-$("login-existing").addEventListener("click", () => submitLogin("login"));
+$("login-form").addEventListener("submit", (event) => { event.preventDefault(); submitLogin(); });
+$("tab-create").addEventListener("click", () => setLoginMode("create"));
+$("tab-login").addEventListener("click", () => setLoginMode("login"));
 $("login").addEventListener("cancel", (event) => { if (!user) event.preventDefault(); }); // login is required
 
 // ===== Stats (always calculated from the saved list of tests) =====
 function userRecords() {
-  return readArray(RESULTS_KEY).filter((r) =>
+  return (CLOUD ? cloudRecords : readArray(RESULTS_KEY)).filter((r) =>
     r && r.user === user && (r.mode === "time" || r.mode === "words") &&
     [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped, r.target].every((n) => Number.isFinite(n)));
 }
@@ -211,7 +307,7 @@ function openStats() {
     ["average accuracy", s.avgAcc === null ? "—" : one(s.avgAcc) + "%"],
     ["time typing", fmtTime(s.seconds)]
   ];
-  $("stats-title").textContent = user + "'s stats";
+  $("stats-title").textContent = user + "'s stats" + (statsLoadFailed ? " (some saved tests could not be loaded)" : "");
   $("stats-grid").innerHTML = items.map((i) => "<div><dt>" + i[0] + "</dt><dd>" + i[1] + "</dd></div>").join("");
   const recent = records.slice(-8).reverse();
   $("stats-rows").innerHTML = recent.length
@@ -225,10 +321,11 @@ function openStats() {
 $("user-btn").addEventListener("click", openStats);
 $("stats-close").addEventListener("click", () => $("stats").close());
 $("logout").addEventListener("click", () => {
+  $("stats").close();
+  if (CLOUD) { fbAuth.signOut(); return; } // the sign-in listener shows the login popup
   user = null;
   setItem(CURRENT_KEY, "");
   renderUser();
-  $("stats").close();
   newTest();
   openLogin();
 });
@@ -365,7 +462,11 @@ function scrollToCaret() {
 }
 
 function saveResult(record) {
-  return writeJSON(RESULTS_KEY, [...readArray(RESULTS_KEY), record]);
+  if (!CLOUD) return writeJSON(RESULTS_KEY, [...readArray(RESULTS_KEY), record]);
+  cloudRecords.push(record); // show it in your stats right away
+  return db.collection("results").add({ ...record, uid }).then(
+    () => true,
+    () => { cloudRecords = cloudRecords.filter((r) => r !== record); return false; });
 }
 
 function finish() {
@@ -411,9 +512,15 @@ function finish() {
   $("r-acc").textContent = Math.round(accuracy) + "%";
   $("r-time").textContent = (mode.type === "time" ? seconds : seconds.toFixed(1)) + "s";
   $("r-words").textContent = wordsTyped + " (" + correctWords + " correct)";
-  $("r-note").textContent = saved
+  const noteFor = (ok) => (ok
     ? "Saved to " + user + "'s stats."
-    : "Could not save this result. Check that you are logged in and your browser allows storage.";
+    : "Could not save this result. Check that you are logged in and connected.");
+  if (saved && typeof saved.then === "function") {
+    $("r-note").textContent = "Saving...";
+    saved.then((ok) => { $("r-note").textContent = noteFor(ok); });
+  } else {
+    $("r-note").textContent = noteFor(saved);
+  }
 
   stage.hidden = true;
   resultBox.hidden = false;
@@ -548,13 +655,22 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v8";
+$("ver").textContent += " \u00b7 code v9";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
-const saved = getItem(CURRENT_KEY);
-user = allUsers().includes(saved) ? saved : null;
-renderUser();
 showSoundState();
-newTest();
-if (!user) openLogin();
+setLoginMode("create");
+$("pw-field").hidden = !CLOUD;
+$("login-note").textContent = CLOUD
+  ? "Your account and stats work on any device. Usernames are lowercase."
+  : "Accounts are not connected yet, so profiles are saved in this browser only.";
+if (CLOUD) {
+  newTest(); // the sign-in listener decides whether to show the login popup
+} else {
+  const savedName = getItem(CURRENT_KEY);
+  user = allUsers().includes(savedName) ? savedName : null;
+  renderUser();
+  newTest();
+  if (!user) openLogin();
+}

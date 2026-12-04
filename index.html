@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <header>
@@ -51,19 +51,26 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v8</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v9</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
-    <p class="tagline">A quiet place to practise typing.</p>
-    <form id="login-form" autocomplete="off">
+    <p class="tagline">Track your speed. Beat your best.</p>
+    <div class="tabs">
+      <button type="button" id="tab-create" class="tab active">Create account</button>
+      <button type="button" id="tab-login" class="tab">Log in</button>
+    </div>
+    <form id="login-form" autocomplete="on">
       <label for="login-name">Username</label>
-      <input id="login-name" maxlength="16" placeholder="your username" spellcheck="false">
+      <input id="login-name" maxlength="16" autocomplete="username" spellcheck="false">
+      <div id="pw-field">
+        <label for="login-pass">Password</label>
+        <input id="login-pass" type="password" autocomplete="new-password">
+      </div>
       <p id="login-error" class="error" role="alert"></p>
-      <button type="submit" class="primary wide">Create profile</button>
-      <button type="button" id="login-existing" class="link">Log in instead</button>
+      <button type="submit" id="login-submit" class="primary wide">Create account</button>
     </form>
-    <p class="note">Saved in this browser only. Each username can be created once.</p>
+    <p id="login-note" class="note"></p>
   </dialog>
 
   <dialog id="stats">
@@ -82,6 +89,10 @@
     </div>
   </dialog>
 
-  <script src="script.js?v=8"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js?v=9"></script>
+  <script src="script.js?v=9"></script>
 </body>
 </html>
