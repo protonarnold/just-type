@@ -148,8 +148,25 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v14"; }
+#ver::after { content: " \00b7  style v15"; }
 
 /* Caps Lock warning */
 #caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
 .caps-note { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--wrong); }
+
+/* Results graph */
+#r-graph { display: block; width: 100%; height: auto; margin-top: 1.5rem; }
+#r-graph polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#r-graph .g-wpm { stroke: var(--accent); }
+#r-graph .g-raw { stroke: var(--faint); stroke-dasharray: 4 4; }
+#r-graph text { fill: var(--faint); font-size: 11px; font-family: inherit; }
+
+/* Personal best */
+#result { position: relative; }
+#r-pb { margin: 0 0 1rem; font-size: 1rem; color: var(--accent); }
+.confetti { position: absolute; top: 0; width: 8px; height: 8px; border-radius: 2px; pointer-events: none; animation: confetti-fall 1.8s ease-out forwards; }
+@keyframes confetti-fall { from { transform: translate(0, 0) rotate(0); opacity: 1; } to { transform: translate(var(--dx), 18rem) rotate(540deg); opacity: 0; } }
+
+/* Options row and Google button */
+#modes #opt-caps.active, #modes #opt-punct.active { color: var(--accent); }
+#google-btn { margin-top: 1rem; }

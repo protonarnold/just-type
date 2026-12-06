@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <header>
@@ -28,6 +28,9 @@
       <button data-type="words" data-value="10">10 words</button>
       <button data-type="words" data-value="25">25 words</button>
       <button data-type="words" data-value="custom">custom</button>
+      <span class="divider"></span>
+      <button type="button" id="opt-caps">capitals</button>
+      <button type="button" id="opt-punct">punctuation</button>
     </div>
     <p id="status"></p>
     <div id="stage">
@@ -36,6 +39,7 @@
       <div id="caps" hidden>Caps Lock is on</div>
     </div>
     <section id="result" hidden>
+      <p id="r-pb" hidden></p>
       <dl>
         <div class="big"><dt>wpm</dt><dd id="r-wpm"></dd></div>
         <div><dt>raw wpm</dt><dd id="r-raw"></dd></div>
@@ -43,6 +47,7 @@
         <div><dt>time</dt><dd id="r-time"></dd></div>
         <div><dt>words typed</dt><dd id="r-words"></dd></div>
       </dl>
+      <svg id="r-graph" viewBox="0 0 600 160" hidden></svg>
       <p id="r-note"></p>
     </section>
     <div id="nav">
@@ -52,7 +57,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v14</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v15</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
@@ -72,6 +77,7 @@
       <p id="login-error" class="error" role="alert"></p>
       <button type="submit" id="login-submit" class="primary wide">Create account</button>
     </form>
+    <button type="button" id="google-btn" class="secondary wide" hidden>Continue with Google</button>
     <p id="login-note" class="note"></p>
   </dialog>
 
@@ -94,7 +100,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=14"></script>
-  <script src="script.js?v=14"></script>
+  <script src="firebase-config.js?v=15"></script>
+  <script src="script.js?v=15"></script>
 </body>
 </html>

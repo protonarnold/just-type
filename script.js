@@ -40,7 +40,7 @@ const caret = $("caret");
 const statusBox = $("status");
 const hintBox = $("hint");
 const resultBox = $("result");
-const modeButtons = document.querySelectorAll("#modes button");
+const modeButtons = document.querySelectorAll("#modes button[data-type]");
 
 // ===== Theme (light / dark) =====
 function applyTheme(theme) {
@@ -212,7 +212,8 @@ if (CLOUD) {
   fbAuth.onAuthStateChanged(async (account) => {
     if (account) {
       uid = account.uid;
-      user = account.email.split("@")[0];
+      const isGoogle = account.providerData.some((p) => p.providerId === "google.com");
+      user = (isGoogle && account.displayName ? account.displayName : account.email.split("@")[0]).slice(0, 16);
       statsLoadFailed = !(await loadCloudRecords());
       renderUser();
       newTest();
@@ -265,12 +266,28 @@ async function submitLogin() {
 $("login-form").addEventListener("submit", (event) => { event.preventDefault(); submitLogin(); });
 $("tab-create").addEventListener("click", () => setLoginMode("create"));
 $("tab-login").addEventListener("click", () => setLoginMode("login"));
+if (CLOUD) {
+  $("google-btn").hidden = false;
+  $("google-btn").addEventListener("click", async () => {
+    $("login-error").textContent = "";
+    try {
+      await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    } catch (error) {
+      const code = error && error.code;
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+      $("login-error").textContent =
+        code === "auth/unauthorized-domain" ? "This website is not allowed for Google sign-in yet (see setup steps)." :
+        code === "auth/popup-blocked" ? "Your browser blocked the Google popup. Allow popups and try again." :
+        code === "auth/operation-not-allowed" ? "Google sign-in is not turned on in Firebase yet." : cloudError(error);
+    }
+  });
+}
 $("login").addEventListener("cancel", (event) => { if (!user) event.preventDefault(); }); // login is required
 
 // ===== Stats (always calculated from the saved list of tests) =====
 function userRecords() {
   return (CLOUD ? cloudRecords : readArray(RESULTS_KEY)).filter((r) =>
-    r && r.user === user && (r.mode === "time" || r.mode === "words") &&
+    r && (CLOUD || r.user === user) && (r.mode === "time" || r.mode === "words") &&
     [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped, r.target].every((n) => Number.isFinite(n)));
 }
 
@@ -313,7 +330,7 @@ function openStats() {
   const recent = records.slice(-8).reverse();
   $("stats-rows").innerHTML = recent.length
     ? recent.map((r) => "<tr><td>" + new Date(r.date).toLocaleDateString() + "</td><td>" +
-        (r.mode === "time" ? r.target + "s" : r.target + " words") + "</td><td>" + r.wpm + "</td><td>" +
+        (r.mode === "time" ? r.target + "s" : r.target + " words") + (r.caps ? " Aa" : "") + (r.punct ? " ,." : "") + "</td><td>" + r.wpm + "</td><td>" +
         r.rawWpm + "</td><td>" + r.accuracy + "%</td></tr>").join("")
     : '<tr><td colspan="5">No tests yet. Finish one to see it here.</td></tr>';
   $("stats").showModal();
@@ -330,6 +347,22 @@ $("logout").addEventListener("click", () => {
   newTest();
   openLogin();
 });
+
+// ===== Options: capitals and punctuation =====
+const OPTS_KEY = "justtype-opts";
+let opts = { caps: false, punct: false };
+try { const s = JSON.parse(getItem(OPTS_KEY)); opts = { caps: !!s.caps, punct: !!s.punct }; } catch (error) { /* keep defaults */ }
+function markOpts() {
+  $("opt-caps").classList.toggle("active", opts.caps);
+  $("opt-punct").classList.toggle("active", opts.punct);
+}
+["caps", "punct"].forEach((key) => $("opt-" + key).addEventListener("click", (event) => {
+  opts[key] = !opts[key];
+  setItem(OPTS_KEY, JSON.stringify(opts));
+  markOpts();
+  event.currentTarget.blur();
+  newTest();
+}));
 
 // ===== The typing test =====
 let mode = { type: "time", value: 30 }; // "time" = seconds, "words" = word count
@@ -348,6 +381,7 @@ let testLog = [];  // the tests you have seen, so you can go back to one
 let logIndex = -1; // which entry of testLog is on screen
 let lastRow = -1;  // line the caret was on
 let caretTimer = null;
+let samples = [], lastSampleKeys = 0; // one point per second, for the results graph
 
 function randomWords(n) {
   const list = [];
@@ -355,7 +389,24 @@ function randomWords(n) {
     const w = WORDS[Math.floor(Math.random() * WORDS.length)];
     if (w !== list[list.length - 1]) list.push(w); // no word twice in a row
   }
-  return list;
+  return decorate(list);
+}
+
+// Capitals (the first word and some others) and punctuation (commas, sentence ends, quotes)
+function decorate(list) {
+  let cap = true;
+  return list.map((w) => {
+    if (opts.caps && (cap || Math.random() < 0.12)) w = w[0].toUpperCase() + w.slice(1);
+    cap = false;
+    if (opts.punct) {
+      const r = Math.random();
+      if (r < 0.12) w += ",";
+      else if (r < 0.2) { w += [".", "?", "!"][Math.floor(Math.random() * 3)]; cap = true; }
+      else if (r < 0.25) w = "\"" + w + "\"";
+      else if (r < 0.28) w += ";";
+    }
+    return w;
+  });
 }
 
 function idleHint() {
@@ -384,13 +435,15 @@ function newTest(reuse) {
   correctKeys = 0;
   activeWord = null;
   lastRow = -1;
+  samples = [];
+  lastSampleKeys = 0;
   document.body.classList.remove("typing");
 
   if (reuse) {
     words = reuse; // coming back to an earlier test
   } else {
     words = randomWords(mode.type === "time" ? 300 : mode.value);
-    testLog.push({ type: mode.type, value: mode.value, words });
+    testLog.push({ type: mode.type, value: mode.value, words, caps: opts.caps, punct: opts.punct });
     if (testLog.length > 50) testLog.shift();
     logIndex = testLog.length - 1;
   }
@@ -423,6 +476,7 @@ function newTest(reuse) {
 
   stage.hidden = false;
   resultBox.hidden = true;
+  document.querySelectorAll(".confetti").forEach((c) => c.remove());
   hintBox.textContent = idleHint();
   $("prev-btn").disabled = logIndex <= 0;
   $("next-btn").className = "secondary";
@@ -449,10 +503,49 @@ function timeIsUp() {
   return mode.type === "time" && performance.now() - startTime >= mode.value * 1000;
 }
 
+function sample() {
+  const sec = Math.floor((performance.now() - startTime) / 1000);
+  if (sec < 1 || sec <= samples.length) return;
+  const correct = textBox.querySelectorAll("span.correct").length;
+  samples.push({ wpm: correct / 5 / (sec / 60), raw: (totalKeys - lastSampleKeys) * 12 });
+  lastSampleKeys = totalKeys;
+}
+
+function drawGraph(points) {
+  const svg = $("r-graph");
+  if (points.length < 2) { svg.hidden = true; return; }
+  const W = 600, H = 160, P = 10;
+  const top = Math.max(10, ...points.map((p) => Math.max(p.wpm, p.raw))) * 1.1;
+  const line = (key) => points.map((p, i) =>
+    (P + (i / (points.length - 1)) * (W - 2 * P)).toFixed(1) + "," +
+    (H - P - (Math.min(p[key], top) / top) * (H - 2 * P)).toFixed(1)).join(" ");
+  svg.innerHTML = '<polyline class="g-raw" points="' + line("raw") + '"/><polyline class="g-wpm" points="' + line("wpm") +
+    '"/><text x="' + P + '" y="12">' + Math.round(top) + " wpm</text>";
+  svg.hidden = false;
+}
+
+function showPB(isPB, gain) {
+  const box = $("r-pb");
+  box.hidden = !isPB;
+  if (!isPB) return;
+  box.textContent = "New personal best! +" + gain + " wpm";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement("i");
+    c.className = "confetti";
+    c.style.left = Math.random() * 100 + "%";
+    c.style.background = ["var(--accent)", "var(--wrong)", "var(--ink)"][i % 3];
+    c.style.animationDelay = Math.random() * 0.4 + "s";
+    c.style.setProperty("--dx", Math.random() * 160 - 80 + "px");
+    resultBox.appendChild(c);
+  }
+  setTimeout(() => document.querySelectorAll(".confetti").forEach((c) => c.remove()), 2600);
+}
+
 function tick() {
   if (timeIsUp()) finish();
   else if (performance.now() - lastKeyTime >= IDLE_SECONDS * 1000) finish(true); // you stopped typing
-  else showStatus();
+  else { sample(); showStatus(); }
 }
 
 // Scroll so the current line is in the middle, highlight the current word, and move the caret
@@ -513,6 +606,12 @@ function finish(stoppedTyping) {
     start = wordEnds[i];
   }
 
+  // Personal best: compared with your earlier tests of the same mode and options
+  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === opts.caps && !!r.punct === opts.punct;
+  const earlier = user ? userRecords().filter(sameKind) : [];
+  const prevBest = earlier.length ? Math.max(...earlier.map((r) => r.wpm)) : null;
+  const isPB = !stoppedTyping && prevBest !== null && round2(wpm) > prevBest;
+
   const saved = user && !stoppedTyping && saveResult({
     user,
     date: new Date().toISOString(),
@@ -523,7 +622,9 @@ function finish(stoppedTyping) {
     accuracy: round2(accuracy),
     seconds: round2(seconds),
     wordsTyped,
-    correctWords
+    correctWords,
+    caps: opts.caps,
+    punct: opts.punct
   });
 
   $("r-wpm").textContent = Math.round(wpm);
@@ -531,6 +632,8 @@ function finish(stoppedTyping) {
   $("r-acc").textContent = Math.round(accuracy) + "%";
   $("r-time").textContent = (mode.type === "time" ? seconds : seconds.toFixed(1)) + "s";
   $("r-words").textContent = wordsTyped + " (" + correctWords + " correct)";
+  showPB(isPB, isPB ? round2(wpm - prevBest) : 0);
+  drawGraph(samples.concat({ wpm, raw: rawWpm }));
   const noteFor = (ok) => (ok
     ? "Saved to " + user + "'s stats."
     : "Could not save this result. Check that you are logged in and connected.");
@@ -587,7 +690,7 @@ function eraseWord() {
 function updateCaps(event) {
   if (!event.getModifierState) return;
   const on = event.getModifierState("CapsLock");
-  $("caps").hidden = !on;
+  $("caps").hidden = !on || opts.caps;
   $("pw-caps").hidden = !on;
 }
 document.addEventListener("keyup", updateCaps);
@@ -707,6 +810,8 @@ function markMode() {
 }
 
 function loadEntry(entry) {
+  opts = { caps: !!entry.caps, punct: !!entry.punct };
+  markOpts();
   mode = { type: entry.type, value: entry.value };
   markMode();
   newTest(entry.words);
@@ -729,12 +834,13 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v14";
+$("ver").textContent += " \u00b7 code v15";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
 showSoundState();
 restoreMode();
+markOpts();
 setLoginMode("create");
 $("pw-field").hidden = !CLOUD;
 $("login-note").textContent = CLOUD
