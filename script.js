@@ -339,6 +339,8 @@ let pos = 0;          // characters typed so far
 let totalKeys = 0;    // every key pressed, right or wrong, even if fixed later (for raw wpm)
 let correctKeys = 0;  // key presses that were right when pressed (for accuracy)
 let startTime = null; // set on the first key press
+let lastKeyTime = 0;  // when you last pressed a key
+const IDLE_SECONDS = 10; // the test ends if you stop typing for this long
 let timerId = null;
 let finished = false;
 let restartReady = false; // true after Tab, waiting for Enter
@@ -449,6 +451,7 @@ function timeIsUp() {
 
 function tick() {
   if (timeIsUp()) finish();
+  else if (performance.now() - lastKeyTime >= IDLE_SECONDS * 1000) finish(true); // you stopped typing
   else showStatus();
 }
 
@@ -483,14 +486,16 @@ function saveResult(record) {
     () => { cloudRecords = cloudRecords.filter((r) => r !== record); return false; });
 }
 
-function finish() {
+function finish(stoppedTyping) {
   if (finished) return; // a test can only be finished and saved once
   finished = true;
   clearInterval(timerId);
   document.body.classList.remove("typing");
 
   // Time mode lasts exactly the chosen time; words mode uses the real time taken
-  const seconds = mode.type === "time" ? mode.value : Math.max((performance.now() - startTime) / 1000, 1);
+  // Time mode lasts exactly the chosen time. If you stopped typing, only the time you actually typed counts.
+  const seconds = stoppedTyping ? Math.max((lastKeyTime - startTime) / 1000, 1)
+    : mode.type === "time" ? mode.value : Math.max((performance.now() - startTime) / 1000, 1);
   const minutes = seconds / 60;
 
   const correctChars = textBox.querySelectorAll("span.correct").length;
@@ -504,11 +509,11 @@ function finish() {
   let start = 0;
   for (let i = 0; i < wordsTyped; i++) {
     const end = start + words[i].length;
-    if (letters.slice(start, end).every((l) => l.classList.contains("correct"))) correctWords++;
+    if (letters.slice(start, end).every((l) => l.classList.contains("correct")) && !(letters[end] && letters[end].dataset.extra)) correctWords++;
     start = wordEnds[i];
   }
 
-  const saved = user && saveResult({
+  const saved = user && !stoppedTyping && saveResult({
     user,
     date: new Date().toISOString(),
     mode: mode.type,
@@ -529,7 +534,9 @@ function finish() {
   const noteFor = (ok) => (ok
     ? "Saved to " + user + "'s stats."
     : "Could not save this result. Check that you are logged in and connected.");
-  if (saved && typeof saved.then === "function") {
+  if (stoppedTyping) {
+    $("r-note").textContent = "The test ended because you stopped typing for " + IDLE_SECONDS + " seconds, so it was not saved.";
+  } else if (saved && typeof saved.then === "function") {
     $("r-note").textContent = "Saving...";
     saved.then((ok) => { $("r-note").textContent = noteFor(ok); });
   } else {
@@ -544,18 +551,34 @@ function finish() {
 }
 
 // Backspace. Like Monkeytype, you can only go back into the previous word if it has a mistake
+// An extra letter typed after the end of a word is flagged on the space; Backspace removes the flag first
+function clearExtra() {
+  const l = letters[pos];
+  if (l && l.dataset.extra) {
+    delete l.dataset.extra;
+    l.classList.remove("wrong");
+    return true;
+  }
+  return false;
+}
+
 function eraseOne() {
-  if (pos === 0) return;
+  if (clearExtra() || pos === 0) return;
   if (target[pos - 1] === " ") {
     const previous = Array.from(letters[pos - 1].parentElement.children);
-    if (previous.every((l) => l.classList.contains("correct"))) return; // that word is done
+    if (previous.every((l) => l.classList.contains("correct") && !l.dataset.extra)) return; // that word is done
   }
   letters[pos].classList.remove("current");
   pos--;
-  letters[pos].className = "current"; // clears right/wrong
+  letters[pos].className = ""; // clears right/wrong
+  // Stepping back over a skipped word's space returns to where you pressed space
+  while (pos > 0 && letters[pos - 1].classList.contains("skipped")) {
+    pos--;
+    letters[pos].className = "";
+  }
+  letters[pos].className = "current";
+  if (letters[pos].dataset.extra) letters[pos].classList.add("wrong"); // show the extra letter again
 }
-
-// Ctrl+Backspace: erase only the word you are on. It never goes into a previous word.
 function eraseWord() {
   while (pos > 0 && target[pos - 1] !== " ") eraseOne();
 }
@@ -596,6 +619,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (event.ctrlKey || event.altKey) eraseWord();
     else eraseOne();
+    lastKeyTime = performance.now();
     playClick(true);
     scrollToCaret();
     showStatus();
@@ -605,20 +629,46 @@ document.addEventListener("keydown", (event) => {
   if (event.key.length !== 1) return; // only letters, numbers, punctuation, space
   event.preventDefault();
 
+  // w = the word you are on, start = its first letter, wordEnd = where its letters stop
+  const w = countFinishedWords();
+  const start = w > 0 ? wordEnds[w - 1] : 0;
+  const wordEnd = start + words[w].length;
+  const isSpace = event.key === " ";
+
+  if (isSpace && pos === start) return; // a space before typing anything in a word does nothing
+
   if (startTime === null) {
     startTime = performance.now(); // the first key starts the clock
     document.body.classList.add("typing"); // fade the rest of the page
     timerId = setInterval(tick, 100);
   }
   if (timeIsUp()) { finish(); return; } // too late: ignore this key
+  lastKeyTime = performance.now();
 
-  playClick(event.key === " ");
+  playClick(isSpace);
   totalKeys++;
-  const right = event.key === target[pos];
-  if (right) correctKeys++;
-  letters[pos].classList.remove("current");
-  letters[pos].classList.add(right ? "correct" : "wrong");
-  pos++;
+
+  if (!isSpace && pos === wordEnd && wordEnd < target.length) {
+    // An extra letter after the end of the word: a mistake. Press space to move on.
+    letters[pos].classList.add("wrong");
+    letters[pos].dataset.extra = "1";
+    showStatus();
+    return;
+  }
+
+  letters[pos].classList.remove("current", "wrong");
+  if (isSpace && pos < wordEnd) {
+    // Space in the middle of a word skips the rest of it, like Monkeytype
+    correctKeys++;
+    for (let i = pos; i < wordEnd; i++) letters[i].classList.add("skipped");
+    if (wordEnd < target.length) letters[wordEnd].classList.add("correct");
+    pos = Math.min(wordEnd + 1, target.length);
+  } else {
+    const right = event.key === target[pos];
+    if (right) correctKeys++;
+    letters[pos].classList.add(right ? "correct" : "wrong");
+    pos++;
+  }
 
   if (pos === target.length) { finish(); return; }
   letters[pos].classList.add("current");
@@ -679,7 +729,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v12";
+$("ver").textContent += " \u00b7 code v14";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
