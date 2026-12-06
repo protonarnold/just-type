@@ -146,4 +146,8 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v9"; }
+#ver::after { content: " \00b7  style v10"; }
+
+/* Caps Lock warning */
+#caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
+.caps-note { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--wrong); }

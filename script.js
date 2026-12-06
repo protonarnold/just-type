@@ -546,7 +546,17 @@ function eraseWord() {
   while (pos > 0 && target[pos - 1] !== " ") eraseOne();
 }
 
+// Warn when Caps Lock is on, because the words are lowercase
+function updateCaps(event) {
+  if (!event.getModifierState) return;
+  const on = event.getModifierState("CapsLock");
+  $("caps").hidden = !on;
+  $("pw-caps").hidden = !on;
+}
+document.addEventListener("keyup", updateCaps);
+
 document.addEventListener("keydown", (event) => {
+  updateCaps(event);
   if (document.querySelector("dialog[open]")) return; // typing inside a popup
 
   // Tab, then Enter, starts a new test
@@ -655,7 +665,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v9";
+$("ver").textContent += " \u00b7 code v10";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header>
@@ -33,6 +33,7 @@
     <div id="stage">
       <div id="text"></div>
       <div id="caret"></div>
+      <div id="caps" hidden>Caps Lock is on</div>
     </div>
     <section id="result" hidden>
       <dl>
@@ -51,7 +52,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v9</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v10</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
@@ -66,6 +67,7 @@
       <div id="pw-field">
         <label for="login-pass">Password</label>
         <input id="login-pass" type="password" autocomplete="new-password">
+        <p id="pw-caps" class="caps-note" hidden>Caps Lock is on</p>
       </div>
       <p id="login-error" class="error" role="alert"></p>
       <button type="submit" id="login-submit" class="primary wide">Create account</button>
@@ -92,7 +94,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=9"></script>
-  <script src="script.js?v=9"></script>
+  <script src="firebase-config.js?v=10"></script>
+  <script src="script.js?v=10"></script>
 </body>
 </html>
