@@ -398,6 +398,7 @@ function newTest(reuse) {
     for (const char of (i < words.length - 1 ? w + " " : w)) {
       const span = document.createElement("span");
       span.textContent = char;
+      if (char === " ") span.dataset.space = "1";
       box.appendChild(span);
       letters.push(span);
     }
@@ -665,7 +666,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v10";
+$("ver").textContent += " \u00b7 code v11";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 

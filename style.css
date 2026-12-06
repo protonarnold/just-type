@@ -62,7 +62,8 @@ footer { padding: 1rem; text-align: center; font-size: 0.7rem; color: var(--fain
 .word { display: flex; }
 .word > span { white-space: pre; }
 #text span.correct { color: var(--ink); }
-#text span.wrong { color: var(--wrong); background: var(--wrong-bg); }
+#text span.wrong { color: var(--wrong); }
+#text span.wrong[data-space] { box-shadow: inset 0 -2px 0 var(--wrong); } /* a space has no letter to color, so it gets a thin line */
 
 /* The caret: a thin vertical line on the left of the letter you are on. It glides, and fades in and out when you pause */
 #caret {
@@ -146,7 +147,7 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v10"; }
+#ver::after { content: " \00b7  style v11"; }
 
 /* Caps Lock warning */
 #caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
