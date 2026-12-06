@@ -11,6 +11,7 @@ const CURRENT_KEY = "justtype-current";
 const RESULTS_KEY = "justtype-results";
 const THEME_KEY = "justtype-theme";
 const SOUND_KEY = "justtype-sound";
+const MODE_KEY = "justtype-mode";
 
 const $ = (id) => document.getElementById(id);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -359,7 +360,19 @@ function idleHint() {
   return finished ? "Press Tab, then Enter, to go again." : "Start typing to begin. Tab, then Enter, restarts.";
 }
 
+// Bring back the mode you used last time (only if the saved value is valid)
+function restoreMode() {
+  try {
+    const savedMode = JSON.parse(getItem(MODE_KEY));
+    const okTime = savedMode.type === "time" && [15, 30, 60].includes(savedMode.value);
+    const okWords = savedMode.type === "words" && Number.isInteger(savedMode.value) && savedMode.value >= 10 && savedMode.value <= 500;
+    if (okTime || okWords) mode = { type: savedMode.type, value: savedMode.value };
+  } catch (error) { /* keep the default */ }
+  markMode();
+}
+
 function newTest(reuse) {
+  setItem(MODE_KEY, JSON.stringify(mode)); // remember the mode for next time
   clearInterval(timerId);
   finished = false;
   restartReady = false;
@@ -666,11 +679,12 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v11";
+$("ver").textContent += " \u00b7 code v12";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
 showSoundState();
+restoreMode();
 setLoginMode("create");
 $("pw-field").hidden = !CLOUD;
 $("login-note").textContent = CLOUD
