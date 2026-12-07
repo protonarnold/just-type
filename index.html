@@ -7,11 +7,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body class="loading">
-  <div id="loading">loading</div>
-  <script>setTimeout(function () { document.body.classList.remove("loading"); }, 4000); // safety: the loading screen can never get stuck</script>
+  <div id="loading">
+    <p class="load-logo">just<span>type</span><i class="load-caret"></i></p>
+    <i class="load-bar"></i>
+    <p id="load-tip" class="load-tip"></p>
+  </div>
+  <script>
+    var tips = ["Tab, then Enter, restarts a test", "Ctrl + Backspace erases a whole word", "Accuracy first. Speed follows.", "Relax your shoulders and breathe"];
+    document.getElementById("load-tip").textContent = tips[Math.floor(Math.random() * tips.length)];
+    setTimeout(function () { document.body.classList.remove("loading"); }, 4000); // safety: the loading screen can never get stuck
+  </script>
   <header>
     <a class="logo" href="./">just<span>type</span></a>
     <div class="tools">
@@ -59,7 +67,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v18</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v19</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
@@ -102,7 +110,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=18"></script>
-  <script src="script.js?v=18"></script>
+  <script src="firebase-config.js?v=19"></script>
+  <script src="script.js?v=19"></script>
 </body>
 </html>
