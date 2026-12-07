@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body class="loading">
   <div id="loading">
@@ -47,6 +47,7 @@
       <div id="text"></div>
       <div id="caret"></div>
       <div id="caps" hidden>Caps Lock is on</div>
+      <input id="kb" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-hidden="true" tabindex="-1">
     </div>
     <section id="result" hidden>
       <p id="r-pb" hidden></p>
@@ -67,7 +68,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v19</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v20</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
@@ -110,7 +111,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=19"></script>
-  <script src="script.js?v=19"></script>
+  <script src="firebase-config.js?v=20"></script>
+  <script src="script.js?v=20"></script>
 </body>
 </html>

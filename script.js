@@ -609,13 +609,16 @@ function finish(stoppedTyping) {
     start = wordEnds[i];
   }
 
+  // Results that do not count: too many mistakes, or a speed that is not humanly possible
+  const invalidReason = accuracy < 50 ? "accuracy was under 50%." : rawWpm > 350 ? "the speed was unrealistically high." : "";
+
   // Personal best: compared with your earlier tests of the same mode and options
   const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === opts.caps && !!r.punct === opts.punct;
   const earlier = user ? userRecords().filter(sameKind) : [];
   const prevBest = earlier.length ? Math.max(...earlier.map((r) => r.wpm)) : null;
-  const isPB = !stoppedTyping && prevBest !== null && round2(wpm) > prevBest;
+  const isPB = !stoppedTyping && !invalidReason && prevBest !== null && round2(wpm) > prevBest;
 
-  const saved = user && !stoppedTyping && saveResult({
+  const saved = user && !stoppedTyping && !invalidReason && saveResult({
     user,
     date: new Date().toISOString(),
     mode: mode.type,
@@ -642,6 +645,8 @@ function finish(stoppedTyping) {
     : "Could not save this result. Check that you are logged in and connected.");
   if (stoppedTyping) {
     $("r-note").textContent = "The test ended because you stopped typing for " + IDLE_SECONDS + " seconds, so it was not saved.";
+  } else if (invalidReason) {
+    $("r-note").textContent = "Not saved: " + invalidReason;
   } else if (saved && typeof saved.then === "function") {
     $("r-note").textContent = "Saving...";
     saved.then((ok) => { $("r-note").textContent = noteFor(ok); });
@@ -736,12 +741,18 @@ document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key.length !== 1) return; // only letters, numbers, punctuation, space
   event.preventDefault();
+  typeKey(event.key);
+});
+
+// Type one character (from the keyboard handler above, or from a phone keyboard below)
+function typeKey(key) {
+  if (finished || !user || document.querySelector("dialog[open]")) return;
 
   // w = the word you are on, start = its first letter, wordEnd = where its letters stop
   const w = countFinishedWords();
   const start = w > 0 ? wordEnds[w - 1] : 0;
   const wordEnd = start + words[w].length;
-  const isSpace = event.key === " ";
+  const isSpace = key === " ";
 
   if (isSpace && pos === start) return; // a space before typing anything in a word does nothing
 
@@ -772,7 +783,7 @@ document.addEventListener("keydown", (event) => {
     if (wordEnd < target.length) letters[wordEnd].classList.add("correct");
     pos = Math.min(wordEnd + 1, target.length);
   } else {
-    const right = event.key === target[pos];
+    const right = key === target[pos];
     if (right) correctKeys++;
     letters[pos].classList.add(right ? "correct" : "wrong");
     pos++;
@@ -782,6 +793,28 @@ document.addEventListener("keydown", (event) => {
   letters[pos].classList.add("current");
   scrollToCaret();
   showStatus();
+}
+
+// Phones: a hidden input opens the keyboard, and what it receives is typed like key presses.
+// It always holds one dummy character so the Backspace key has something to delete.
+const kb = $("kb");
+function resetKb() { kb.value = "."; try { kb.setSelectionRange(1, 1); } catch (error) { /* ignore */ } }
+stage.addEventListener("pointerdown", () => {
+  if (matchMedia("(pointer: coarse)").matches) { kb.focus(); resetKb(); }
+});
+kb.addEventListener("input", (event) => {
+  if (event.inputType && event.inputType.startsWith("delete")) {
+    if (!finished && user && !document.querySelector("dialog[open]")) {
+      eraseOne();
+      lastKeyTime = performance.now();
+      playClick(true);
+      scrollToCaret();
+      showStatus();
+    }
+  } else if (event.data) {
+    for (const ch of event.data) typeKey(ch);
+  }
+  resetKb();
 });
 
 modeButtons.forEach((button) => {
@@ -839,7 +872,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v19";
+$("ver").textContent += " \u00b7 code v20";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
