@@ -429,6 +429,7 @@ function newTest(reuse) {
   clearInterval(timerId);
   finished = false;
   restartReady = false;
+  document.body.classList.remove("restart-ready");
   startTime = null;
   pos = 0;
   totalKeys = 0;
@@ -704,6 +705,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     restartReady = true;
     document.body.classList.remove("typing"); // show the hint
+    document.body.classList.add("restart-ready"); // text goes out of focus, "next test" is highlighted
     hintBox.textContent = "Press Enter to start a new test.";
     return;
   }
@@ -714,6 +716,7 @@ document.addEventListener("keydown", (event) => {
       return;
     }
     restartReady = false; // any other key cancels
+    document.body.classList.remove("restart-ready");
     hintBox.textContent = idleHint();
   }
   if (finished || !user) return;
@@ -834,7 +837,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v15";
+$("ver").textContent += " \u00b7 code v16";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 

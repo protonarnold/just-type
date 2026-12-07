@@ -153,7 +153,7 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v15"; }
+#ver::after { content: " \00b7  style v17"; }
 
 /* Caps Lock warning */
 #caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
@@ -175,3 +175,16 @@ th { font-weight: 400; color: var(--faint); }
 /* Options row and Google button */
 #modes #opt-caps.active, #modes #opt-punct.active { color: var(--accent); }
 #google-btn { margin-top: 1rem; }
+
+/* After Tab: the text goes out of focus and "next test" is highlighted (press Enter) */
+#text { transition: opacity 150ms ease; }
+body.restart-ready #text { opacity: 0.3; }
+body.restart-ready #caret { opacity: 0; animation: none; }
+body.restart-ready #next-btn { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Loading screen: shown until the sign-in check finishes, so you never type into a test that is about to change */
+#loading { position: fixed; inset: 0; display: none; place-items: center; pointer-events: none; font-size: 0.875rem; letter-spacing: 0.08em; color: var(--faint); }
+body.loading #loading { display: grid; animation: loading-pulse 1.2s ease-in-out infinite; }
+body.loading header, body.loading main, body.loading footer { visibility: hidden; }
+@keyframes loading-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { body.loading #loading { animation: none; } }
