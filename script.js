@@ -214,9 +214,10 @@ if (CLOUD) {
       uid = account.uid;
       const isGoogle = account.providerData.some((p) => p.providerId === "google.com");
       user = (isGoogle && account.displayName ? account.displayName : account.email.split("@")[0]).slice(0, 16);
-      statsLoadFailed = !(await loadCloudRecords());
+      statsLoadFailed = !(await Promise.race([loadCloudRecords(), new Promise((done) => setTimeout(() => done(false), 4000))])); // never wait on slow stats
       renderUser();
       newTest();
+      document.body.classList.remove("loading");
       if ($("login").open) $("login").close();
     } else {
       uid = null;
@@ -224,6 +225,7 @@ if (CLOUD) {
       cloudRecords = [];
       renderUser();
       newTest();
+      document.body.classList.remove("loading");
       openLogin();
     }
   });
@@ -837,7 +839,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v16";
+$("ver").textContent += " \u00b7 code v18";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
@@ -850,8 +852,10 @@ $("login-note").textContent = CLOUD
   ? "Your account and stats work on any device. Usernames are lowercase."
   : "Accounts are not connected yet, so profiles are saved in this browser only.";
 if (CLOUD) {
-  newTest(); // the sign-in listener decides whether to show the login popup
+  newTest(); // hidden behind the loading screen until the sign-in check finishes
+  setTimeout(() => document.body.classList.remove("loading"), 6000); // never get stuck, e.g. when offline
 } else {
+  document.body.classList.remove("loading");
   const savedName = getItem(CURRENT_KEY);
   user = allUsers().includes(savedName) ? savedName : null;
   renderUser();

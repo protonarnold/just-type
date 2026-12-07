@@ -7,10 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body class="loading">
   <div id="loading">loading</div>
+  <script>setTimeout(function () { document.body.classList.remove("loading"); }, 4000); // safety: the loading screen can never get stuck</script>
   <header>
     <a class="logo" href="./">just<span>type</span></a>
     <div class="tools">
@@ -58,7 +59,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v17</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v18</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
@@ -101,7 +102,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=17"></script>
-  <script src="script.js?v=17"></script>
+  <script src="firebase-config.js?v=18"></script>
+  <script src="script.js?v=18"></script>
 </body>
 </html>
