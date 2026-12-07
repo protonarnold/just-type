@@ -90,10 +90,15 @@ body.typing header, body.typing footer, body.typing #modes, body.typing #nav, bo
 #result p { margin: 1.5rem 0 0; font-size: 0.8125rem; color: var(--faint); }
 
 /* Previous / next */
-#nav { display: flex; justify-content: center; gap: 1.5rem; margin-top: 2rem; }
-#nav button { font: inherit; font-size: 0.875rem; color: var(--faint); background: none; border: 0; padding: 0.4rem 0.2rem; cursor: pointer; }
-#nav button:hover:not(:disabled) { color: var(--ink); }
-#nav button.primary { color: var(--accent); }
+#nav { display: flex; justify-content: center; gap: 0.75rem; margin-top: 2rem; }
+#nav button {
+  font: inherit; font-size: 0.8125rem; color: var(--faint); background: none;
+  border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.55rem 1.1rem; cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+#nav button:hover:not(:disabled) { color: var(--ink); border-color: var(--faint); }
+#nav button.primary { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+#nav button.primary:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 #nav button:disabled { opacity: 0.35; cursor: default; }
 #hint { margin: 1.25rem 0 0; text-align: center; font-size: 0.8125rem; color: var(--faint); }
 
