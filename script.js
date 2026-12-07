@@ -314,6 +314,17 @@ function fmtTime(total) {
   return (h ? h + "h " : "") + (h || m ? m + "m " : "") + (sec % 60) + "s";
 }
 
+// Days in a row with at least one test (today may still be empty if yesterday had one)
+function streakDays(records) {
+  const key = (d) => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+  const days = new Set(records.map((r) => key(new Date(r.date))));
+  const d = new Date();
+  if (!days.has(key(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
 function openStats() {
   const records = userRecords();
   const s = computeStats(records);
@@ -325,10 +336,19 @@ function openStats() {
     ["average wpm", one(s.avgWpm)],
     ["average raw wpm", one(s.avgRaw)],
     ["average accuracy", s.avgAcc === null ? "—" : one(s.avgAcc) + "%"],
-    ["time typing", fmtTime(s.seconds)]
+    ["time typing", fmtTime(s.seconds)],
+    ["day streak", streakDays(records)]
   ];
   $("stats-title").textContent = user + "'s stats" + (statsLoadFailed ? " (some saved tests could not be loaded)" : "");
   $("stats-grid").innerHTML = items.map((i) => "<div><dt>" + i[0] + "</dt><dd>" + i[1] + "</dd></div>").join("");
+  const best = {};
+  records.forEach((r) => {
+    const k = (r.mode === "time" ? r.target + "s" : r.target + " words") + (r.caps ? " Aa" : "") + (r.punct ? " ,." : "");
+    best[k] = Math.max(best[k] || 0, r.wpm);
+  });
+  $("stats-best").innerHTML = Object.keys(best).length
+    ? Object.entries(best).map(([k, v]) => "<span><b>" + Math.round(v) + "</b> " + k + "</span>").join("") : "<span>no tests yet</span>";
+  drawGraph(records.slice(-30).map((r) => ({ wpm: r.wpm })), "stats-graph");
   const recent = records.slice(-8).reverse();
   $("stats-rows").innerHTML = recent.length
     ? recent.map((r) => "<tr><td>" + new Date(r.date).toLocaleDateString() + "</td><td>" +
@@ -365,6 +385,37 @@ function markOpts() {
   event.currentTarget.blur();
   newTest();
 }));
+
+// ===== Settings: accent colour, font size, caret style, live wpm =====
+const SETTINGS_KEY = "justtype-settings";
+const CHOICES = { accent: ["blue", "green", "purple", "orange"], size: ["small", "medium", "large"], caret: ["line", "block", "underline"] };
+let settings = { accent: "blue", size: "medium", caret: "line", live: false };
+try {
+  const saved = JSON.parse(getItem(SETTINGS_KEY));
+  for (const key in CHOICES) if (CHOICES[key].includes(saved[key])) settings[key] = saved[key];
+  settings.live = saved.live === true;
+} catch (error) { /* keep the defaults */ }
+function applySettings() {
+  const root = document.documentElement;
+  root.dataset.accent = settings.accent;
+  root.dataset.size = settings.size;
+  root.dataset.caret = settings.caret;
+  document.querySelectorAll("#settings .chips").forEach((group) => {
+    const key = group.dataset.setting;
+    const current = key === "live" ? (settings.live ? "on" : "off") : settings[key];
+    group.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.v === current));
+  });
+}
+document.querySelectorAll("#settings .chips button").forEach((button) => button.addEventListener("click", () => {
+  const key = button.parentElement.dataset.setting;
+  if (key === "live") settings.live = button.dataset.v === "on"; else settings[key] = button.dataset.v;
+  setItem(SETTINGS_KEY, JSON.stringify(settings));
+  applySettings();
+  window.dispatchEvent(new Event("resize")); // re-measure the caret after a size change
+}));
+$("settings-btn").addEventListener("click", (event) => { $("settings").showModal(); event.currentTarget.blur(); });
+$("settings-close").addEventListener("click", () => $("settings").close());
+applySettings();
 
 // ===== The typing test =====
 let mode = { type: "time", value: 30 }; // "time" = seconds, "words" = word count
@@ -494,12 +545,18 @@ function countFinishedWords() {
 }
 
 function showStatus() {
+  let text;
   if (mode.type === "time") {
     const used = startTime === null ? 0 : (performance.now() - startTime) / 1000;
-    statusBox.textContent = Math.max(0, Math.ceil(mode.value - used)) + "s";
+    text = Math.max(0, Math.ceil(mode.value - used)) + "s";
   } else {
-    statusBox.textContent = countFinishedWords() + " / " + words.length;
+    text = countFinishedWords() + " / " + words.length;
   }
+  if (settings.live && startTime !== null && !finished) {
+    const minutes = (performance.now() - startTime) / 60000;
+    if (minutes > 0.03) text += "   " + Math.round(textBox.querySelectorAll("span.correct").length / 5 / minutes) + " wpm";
+  }
+  statusBox.textContent = text;
 }
 
 function timeIsUp() {
@@ -514,15 +571,15 @@ function sample() {
   lastSampleKeys = totalKeys;
 }
 
-function drawGraph(points) {
-  const svg = $("r-graph");
+function drawGraph(points, id) {
+  const svg = $(id || "r-graph");
   if (points.length < 2) { svg.hidden = true; return; }
   const W = 600, H = 160, P = 10;
-  const top = Math.max(10, ...points.map((p) => Math.max(p.wpm, p.raw))) * 1.1;
+  const top = Math.max(10, ...points.map((p) => Math.max(p.wpm, p.raw || 0))) * 1.1;
   const line = (key) => points.map((p, i) =>
     (P + (i / (points.length - 1)) * (W - 2 * P)).toFixed(1) + "," +
     (H - P - (Math.min(p[key], top) / top) * (H - 2 * P)).toFixed(1)).join(" ");
-  svg.innerHTML = '<polyline class="g-raw" points="' + line("raw") + '"/><polyline class="g-wpm" points="' + line("wpm") +
+  svg.innerHTML = (points[0].raw === undefined ? "" : '<polyline class="g-raw" points="' + line("raw") + '"/>') + '<polyline class="g-wpm" points="' + line("wpm") +
     '"/><text x="' + P + '" y="12">' + Math.round(top) + " wpm</text>";
   svg.hidden = false;
 }
@@ -872,7 +929,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v20";
+$("ver").textContent += " \u00b7 code v21";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 

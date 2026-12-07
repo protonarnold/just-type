@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="loading">
   <div id="loading">
@@ -25,6 +25,7 @@
     <div class="tools">
       <button id="sound-btn" class="ghost" aria-pressed="false">sound: off</button>
       <button id="theme-btn" class="ghost">dark mode</button>
+      <button id="settings-btn" class="ghost">settings</button>
       <button id="user-btn" class="ghost user" hidden></button>
     </div>
   </header>
@@ -68,7 +69,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v20</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v21</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">just<span>type</span></p>
@@ -95,6 +96,10 @@
   <dialog id="stats">
     <h2 id="stats-title"></h2>
     <dl id="stats-grid"></dl>
+    <h3>Progress (last 30 tests)</h3>
+    <svg id="stats-graph" viewBox="0 0 600 160" hidden></svg>
+    <h3>Best wpm by mode</h3>
+    <div id="stats-best" class="chips"></div>
     <h3>Recent tests</h3>
     <div class="scroll">
       <table>
@@ -108,10 +113,19 @@
     </div>
   </dialog>
 
+  <dialog id="settings">
+    <h2>Settings</h2>
+    <div class="setting"><label>Accent colour</label><div class="chips" data-setting="accent"><button type="button" data-v="blue">blue</button><button type="button" data-v="green">green</button><button type="button" data-v="purple">purple</button><button type="button" data-v="orange">orange</button></div></div>
+    <div class="setting"><label>Font size</label><div class="chips" data-setting="size"><button type="button" data-v="small">small</button><button type="button" data-v="medium">medium</button><button type="button" data-v="large">large</button></div></div>
+    <div class="setting"><label>Caret</label><div class="chips" data-setting="caret"><button type="button" data-v="line">line</button><button type="button" data-v="block">block</button><button type="button" data-v="underline">underline</button></div></div>
+    <div class="setting"><label>Live wpm while typing</label><div class="chips" data-setting="live"><button type="button" data-v="off">off</button><button type="button" data-v="on">on</button></div></div>
+    <div class="row"><button id="settings-close" class="primary">Done</button></div>
+  </dialog>
+
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js?v=20"></script>
-  <script src="script.js?v=20"></script>
+  <script src="firebase-config.js?v=21"></script>
+  <script src="script.js?v=21"></script>
 </body>
 </html>
