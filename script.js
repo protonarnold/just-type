@@ -719,15 +719,14 @@ function finish(stoppedTyping) {
 }
 
 // Backspace. Like Monkeytype, you can only go back into the previous word if it has a mistake
-// An extra letter typed after the end of a word is flagged on the space; Backspace removes the flag first
+// Extra letters typed after the end of a word are shown in red after it; Backspace removes the last one first
 function clearExtra() {
   const l = letters[pos];
-  if (l && l.dataset.extra) {
-    delete l.dataset.extra;
-    l.classList.remove("wrong");
-    return true;
-  }
-  return false;
+  if (!l || !l.dataset.extra) return false;
+  const extras = l.parentElement.querySelectorAll(".extra");
+  if (extras.length) extras[extras.length - 1].remove();
+  if (extras.length <= 1) delete l.dataset.extra;
+  return true;
 }
 
 function eraseOne() {
@@ -745,7 +744,6 @@ function eraseOne() {
     letters[pos].className = "";
   }
   letters[pos].className = "current";
-  if (letters[pos].dataset.extra) letters[pos].classList.add("wrong"); // show the extra letter again
 }
 function eraseWord() {
   while (pos > 0 && target[pos - 1] !== " ") eraseOne();
@@ -821,13 +819,20 @@ function typeKey(key) {
   if (timeIsUp()) { finish(); return; } // too late: ignore this key
   lastKeyTime = performance.now();
 
+  const isExtra = !isSpace && pos === wordEnd && wordEnd < target.length;
+  if (isExtra && letters[pos].parentElement.querySelectorAll(".extra").length >= 10) return; // too many extras: ignore
+
   playClick(isSpace);
   totalKeys++;
 
-  if (!isSpace && pos === wordEnd && wordEnd < target.length) {
-    // An extra letter after the end of the word: a mistake. Press space to move on.
-    letters[pos].classList.add("wrong");
+  if (isExtra) {
+    // An extra letter after the end of the word: a mistake, shown in red after the word. Press space to move on.
+    const extra = document.createElement("span");
+    extra.className = "extra";
+    extra.textContent = key;
+    letters[pos].parentElement.insertBefore(extra, letters[pos]);
     letters[pos].dataset.extra = "1";
+    scrollToCaret();
     showStatus();
     return;
   }
@@ -929,7 +934,7 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v21";
+$("ver").textContent += " \u00b7 code v22";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
