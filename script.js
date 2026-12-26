@@ -373,7 +373,7 @@ function openStats() {
     ["average raw wpm", one(s.avgRaw)],
     ["average accuracy", s.avgAcc === null ? "—" : one(s.avgAcc) + "%"],
     ["time typing", fmtTime(s.seconds)],
-    ["day streak", streakDays(records.concat(codeRecords()))]
+    ["day streak", streakDays(allRecords())]
   ];
   $("stats-title").textContent = user + "'s stats" + (statsLoadFailed ? " (some saved tests could not be loaded)" : "");
   $("stats-grid").innerHTML = items.map((i) => "<div><dt>" + i[0] + "</dt><dd>" + i[1] + "</dd></div>").join("");
@@ -384,7 +384,9 @@ function openStats() {
   });
   $("stats-best").innerHTML = Object.keys(best).length
     ? Object.entries(best).map(([k, v]) => "<span><b>" + Math.round(v) + "</b> " + k + "</span>").join("") : "<span>no tests yet</span>";
-  drawGraph(records.slice(-30).map((r) => ({ wpm: r.wpm })), "stats-graph");
+  drawGraph(records.slice(-100).map((r) => ({ wpm: r.wpm })), "stats-graph");
+  $("quote-best").innerHTML = quoteRows();
+  drawExtras();
   const recent = records.slice(-8).reverse();
   $("stats-rows").innerHTML = recent.length
     ? recent.map((r) => "<tr><td>" + new Date(r.date).toLocaleDateString() + "</td><td>" +
@@ -510,7 +512,8 @@ function restoreMode() {
     const okTime = savedMode.type === "time" && [15, 30, 60].includes(savedMode.value);
     const okWords = savedMode.type === "words" && Number.isInteger(savedMode.value) && savedMode.value >= 10 && savedMode.value <= 500;
     const okCode = savedMode.type === "code" && Object.keys(LANGS).includes(savedMode.value);
-    if (okTime || okWords || okCode) mode = { type: savedMode.type, value: savedMode.value };
+    const okQuote = savedMode.type === "quote" && Object.keys(QUOTE_LENGTHS).includes(savedMode.value);
+    if (okQuote || okTime || okWords || okCode) mode = { type: savedMode.type, value: savedMode.value };
   } catch (error) { /* keep the default */ }
   markMode();
 }
@@ -590,13 +593,14 @@ function newTest(reuse) {
   lastRow = -1;
   samples = [];
   lastSampleKeys = 0;
+  misses = {};
   document.body.classList.remove("typing");
 
   const isCode = mode.type === "code";
   stage.classList.toggle("code", isCode);
   let source = reuse; // set when coming back to an earlier test
   if (!source) {
-    source = isCode ? pickSnippet(mode.value) : randomWords(mode.type === "time" ? 300 : mode.value);
+    source = isCode ? pickSnippet(mode.value) : mode.type === "practice" ? practiceWords() : mode.type === "quote" ? pickQuote(mode.value) : randomWords(mode.type === "time" ? 300 : mode.value);
     testLog.push({ type: mode.type, value: mode.value, words: source, caps: opts.caps, punct: opts.punct });
     if (testLog.length > 50) testLog.shift();
     logIndex = testLog.length - 1;
@@ -750,8 +754,8 @@ function finish(stoppedTyping) {
 
   // Personal best: compared with your earlier tests of the same mode and options
   const isCode = mode.type === "code";
-  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === (!isCode && opts.caps) && !!r.punct === (!isCode && opts.punct);
-  const earlier = user ? (isCode ? codeRecords() : userRecords()).filter(sameKind) : [];
+  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === (!isCode && mode.type !== "quote" && opts.caps) && !!r.punct === (!isCode && mode.type !== "quote" && opts.punct);
+  const earlier = user ? (isCode ? codeRecords() : mode.type === "quote" ? quoteRecords() : userRecords()).filter(sameKind) : [];
   const prevBest = earlier.length ? Math.max(...earlier.map((r) => r.wpm)) : null;
   const isPB = !stoppedTyping && !invalidReason && prevBest !== null && round2(wpm) > prevBest;
 
@@ -766,8 +770,9 @@ function finish(stoppedTyping) {
     seconds: round2(seconds),
     wordsTyped,
     correctWords,
-    caps: !isCode && opts.caps,
-    punct: !isCode && opts.punct
+    misses,
+    caps: !isCode && mode.type !== "quote" && opts.caps,
+    punct: !isCode && mode.type !== "quote" && opts.punct
   });
 
   $("r-wpm").textContent = Math.round(wpm);
@@ -776,6 +781,7 @@ function finish(stoppedTyping) {
   $("r-time").textContent = (mode.type === "time" ? seconds : seconds.toFixed(1)) + "s";
   $("r-words").textContent = wordsTyped + " (" + correctWords + " correct)";
   showPB(isPB, isPB ? round2(wpm - prevBest) : 0);
+  $("r-author").textContent = mode.type === "quote" ? "\u2014 " + words.author : "";
   drawGraph(samples.concat({ wpm, raw: rawWpm }));
   const noteFor = (ok) => (ok
     ? "Saved to " + user + "'s stats."
@@ -833,7 +839,7 @@ function eraseWord() {
 function updateCaps(event) {
   if (!event.getModifierState) return;
   const on = event.getModifierState("CapsLock");
-  $("caps").hidden = !on || opts.caps;
+  $("caps").hidden = !on || (opts.caps && mode.type !== "quote");
   $("pw-caps").hidden = !on;
 }
 document.addEventListener("keyup", updateCaps);
@@ -929,6 +935,7 @@ function typeKey(key) {
   } else {
     const right = key === target[pos];
     if (right) correctKeys++;
+    else noteMiss(target[pos]);
     letters[pos].classList.add(right ? "correct" : "wrong");
     pos++;
   }
@@ -987,10 +994,11 @@ function markMode() {
   const isCode = mode.type === "code";
   $("code-btn").classList.toggle("active", isCode);
   $("langs").hidden = !isCode;
-  $("opt-caps").hidden = $("opt-punct").hidden = $("opts-divider").hidden = isCode; // these only apply to words
+  $("opt-caps").hidden = $("opt-punct").hidden = $("opts-divider").hidden = isCode || mode.type === "quote";
+  markQuote(); // these only apply to words
   document.querySelectorAll("#langs button").forEach((b) => b.classList.toggle("active", b.dataset.lang === mode.value));
   const custom = [...modeButtons].find((b) => b.dataset.value === "custom");
-  if (!matched && custom && !isCode) {
+  if (!matched && custom && !isCode && mode.type !== "quote" && mode.type !== "practice") {
     custom.classList.add("active");
     custom.textContent = "custom " + mode.value;
   }
@@ -1070,7 +1078,7 @@ addGlide($("tools"));
 addGlide($("nav"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v24";
+$("ver").textContent += " \u00b7 code v26";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
@@ -1078,6 +1086,8 @@ showSoundState();
 restoreMode();
 markOpts();
 setLoginMode("create");
+initQuotes();
+initExtras();
 $("pw-field").hidden = !CLOUD;
 $("login-note").textContent = CLOUD
   ? "Your account and stats work on any device. Usernames are lowercase."

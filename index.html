@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body class="loading">
   <div id="loading">
@@ -43,8 +43,11 @@
       <button type="button" id="opt-caps">capitals</button>
       <button type="button" id="opt-punct">punctuation</button>
       <span class="divider"></span>
+      <button type="button" id="quote-btn">quotes</button>
+      <button type="button" id="practice-btn">practice</button>
       <button type="button" id="code-btn">code</button>
     </div>
+    <div id="qlens" hidden><button type="button" data-len="short">short</button><button type="button" data-len="medium">medium</button><button type="button" data-len="long">long</button><button type="button" data-len="daily">daily</button></div>
     <div id="langs" hidden>
       <button type="button" data-lang="python">python</button>
       <button type="button" data-lang="java">java</button>
@@ -69,6 +72,7 @@
         <div><dt>words typed</dt><dd id="r-words"></dd></div>
       </dl>
       <svg id="r-graph" viewBox="0 0 600 160" hidden></svg>
+      <p id="r-author"></p>
       <p id="r-note"></p>
     </section>
     <div id="nav">
@@ -78,7 +82,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v24</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v26</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">0x<span>20</span></p>
@@ -105,7 +109,11 @@
   <dialog id="stats">
     <h2 id="stats-title"></h2>
     <dl id="stats-grid"></dl>
-    <h3>Progress (last 30 tests)</h3>
+    <h3>Last 26 weeks</h3>
+    <div id="calendar"></div>
+    <h3>Missed keys</h3>
+    <div id="heatmap"></div>
+    <h3>Progress (last 100 tests)</h3>
     <svg id="stats-graph" viewBox="0 0 600 160" hidden></svg>
     <h3>Best wpm by mode</h3>
     <div id="stats-best" class="chips"></div>
@@ -116,6 +124,8 @@
         <tbody id="stats-rows"></tbody>
       </table>
     </div>
+    <h3>Quotes</h3>
+    <div id="quote-best" class="chips"></div>
     <h3>Code, by language</h3>
     <div class="scroll">
       <table>
@@ -141,8 +151,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="snippets.js?v=24"></script>
-  <script src="firebase-config.js?v=24"></script>
-  <script src="script.js?v=24"></script>
+  <script src="snippets.js?v=26"></script>
+  <script src="quotes.js?v=26"></script>
+  <script src="extras.js?v=26"></script>
+  <script src="firebase-config.js?v=26"></script>
+  <script src="script.js?v=26"></script>
 </body>
 </html>

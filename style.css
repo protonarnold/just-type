@@ -153,7 +153,13 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v24"; }
+#ver::after { content: " \00b7  style v26"; }
+
+#modes #practice-btn.active { color: var(--accent); }
+#calendar { display: grid; grid-template-rows: repeat(7, 0.7rem); grid-auto-flow: column; grid-auto-columns: 0.7rem; gap: 3px; overflow-x: auto; }
+#calendar i { border-radius: 2px; }
+#heatmap div { display: flex; justify-content: center; gap: 4px; margin-bottom: 4px; }
+#heatmap span { width: 1.6rem; line-height: 1.6rem; text-align: center; border-radius: 4px; font-size: 0.8125rem; }
 
 /* Caps Lock warning */
 #caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
@@ -236,6 +242,11 @@ body.loading header, body.loading main, body.loading footer { visibility: hidden
 #langs button { font: inherit; font-size: 0.8125rem; color: var(--faint); background: none; border: 0; border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; }
 #langs button:hover { color: var(--ink); }
 #langs button.active, #modes #code-btn.active { color: var(--accent); }
+#qlens { align-self: center; display: flex; gap: 0.25rem; margin: -1.5rem 0 2rem; }
+#qlens button { font: inherit; font-size: 0.8125rem; color: var(--faint); background: none; border: 0; border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; }
+#qlens button:hover { color: var(--ink); }
+#qlens button.active, #modes #quote-btn.active { color: var(--accent); }
+body.typing #qlens { opacity: 0; pointer-events: none; }
 :root #stage.code { --fs: clamp(1.05rem, 2.3vw, 1.5rem); }
 #stage.code #text { display: block; height: 9.5em; white-space: nowrap; }
 .line { display: flex; padding-left: calc(var(--indent, 0) * 1ch); }
