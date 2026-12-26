@@ -992,7 +992,7 @@ addGlide($("tools"));
 addGlide($("nav"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v27";
+$("ver").textContent += " \u00b7 code v28";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 

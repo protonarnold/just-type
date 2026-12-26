@@ -153,7 +153,7 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v27"; }
+#ver::after { content: " \00b7  style v28"; }
 
 #modes #practice-btn.active { color: var(--accent); }
 #calendar { display: grid; grid-template-rows: repeat(7, 0.7rem); grid-auto-flow: column; grid-auto-columns: 0.7rem; gap: 3px; overflow-x: auto; }
