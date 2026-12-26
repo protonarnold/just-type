@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body class="loading">
   <div id="loading">
@@ -45,16 +45,8 @@
       <span class="divider"></span>
       <button type="button" id="quote-btn">quotes</button>
       <button type="button" id="practice-btn">practice</button>
-      <button type="button" id="code-btn">code</button>
     </div>
     <div id="qlens" hidden><button type="button" data-len="short">short</button><button type="button" data-len="medium">medium</button><button type="button" data-len="long">long</button><button type="button" data-len="daily">daily</button></div>
-    <div id="langs" hidden>
-      <button type="button" data-lang="python">python</button>
-      <button type="button" data-lang="java">java</button>
-      <button type="button" data-lang="c">c</button>
-      <button type="button" data-lang="cpp">c++</button>
-      <button type="button" data-lang="javascript">javascript</button>
-    </div>
     <p id="status"></p>
     <div id="stage">
       <div id="text"></div>
@@ -82,7 +74,7 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v26</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v27</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
     <p class="brand">0x<span>20</span></p>
@@ -126,13 +118,6 @@
     </div>
     <h3>Quotes</h3>
     <div id="quote-best" class="chips"></div>
-    <h3>Code, by language</h3>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>language</th><th>tests</th><th>best wpm</th><th>avg wpm</th></tr></thead>
-        <tbody id="code-rows"></tbody>
-      </table>
-    </div>
     <div class="row">
       <button id="stats-close" class="primary">Close</button>
       <button id="logout" class="secondary">Log out</button>
@@ -151,10 +136,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="snippets.js?v=26"></script>
-  <script src="quotes.js?v=26"></script>
-  <script src="extras.js?v=26"></script>
-  <script src="firebase-config.js?v=26"></script>
-  <script src="script.js?v=26"></script>
+  <script src="quotes.js?v=27"></script>
+  <script src="extras.js?v=27"></script>
+  <script src="firebase-config.js?v=27"></script>
+  <script src="script.js?v=27"></script>
 </body>
 </html>

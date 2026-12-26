@@ -12,8 +12,6 @@ const RESULTS_KEY = "justtype-results";
 const THEME_KEY = "justtype-theme";
 const SOUND_KEY = "justtype-sound";
 const MODE_KEY = "justtype-mode";
-const LANG_KEY = "justtype-lang";
-const LANGS = { python: "python", java: "java", c: "c", cpp: "c++", javascript: "javascript" };
 
 const $ = (id) => document.getElementById(id);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -309,26 +307,6 @@ function userRecords() {
     [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped, r.target].every((n) => Number.isFinite(n)));
 }
 
-// Code tests are kept apart from word tests: speeds are not comparable
-function codeRecords() {
-  return (CLOUD ? cloudRecords : readArray(RESULTS_KEY)).filter((r) =>
-    r && (CLOUD || r.user === user) && r.mode === "code" && LANGS[r.target] &&
-    [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped].every((n) => Number.isFinite(n)));
-}
-
-function codeRows() {
-  const rows = {};
-  codeRecords().forEach((r) => {
-    const row = rows[r.target] = rows[r.target] || { tests: 0, best: 0, total: 0 };
-    row.tests++;
-    row.best = Math.max(row.best, r.wpm);
-    row.total += r.wpm;
-  });
-  const one = (n) => Math.round(n * 10) / 10;
-  return Object.keys(rows).map((k) => "<tr><td>" + LANGS[k] + "</td><td>" + rows[k].tests + "</td><td>" + one(rows[k].best) +
-    "</td><td>" + one(rows[k].total / rows[k].tests) + "</td></tr>").join("");
-}
-
 function computeStats(records) {
   const sum = (key) => records.reduce((total, r) => total + r[key], 0);
   const avg = (key) => (records.length ? sum(key) / records.length : null);
@@ -393,7 +371,6 @@ function openStats() {
         (r.mode === "time" ? r.target + "s" : r.target + " words") + (r.caps ? " Aa" : "") + (r.punct ? " ,." : "") + "</td><td>" + r.wpm + "</td><td>" +
         r.rawWpm + "</td><td>" + r.accuracy + "%</td></tr>").join("")
     : '<tr><td colspan="5">No tests yet. Finish one to see it here.</td></tr>';
-  $("code-rows").innerHTML = codeRows() || '<tr><td colspan="4">No code tests yet.</td></tr>';
   $("stats").showModal();
 }
 
@@ -511,9 +488,8 @@ function restoreMode() {
     const savedMode = JSON.parse(getItem(MODE_KEY));
     const okTime = savedMode.type === "time" && [15, 30, 60].includes(savedMode.value);
     const okWords = savedMode.type === "words" && Number.isInteger(savedMode.value) && savedMode.value >= 10 && savedMode.value <= 500;
-    const okCode = savedMode.type === "code" && Object.keys(LANGS).includes(savedMode.value);
     const okQuote = savedMode.type === "quote" && Object.keys(QUOTE_LENGTHS).includes(savedMode.value);
-    if (okQuote || okTime || okWords || okCode) mode = { type: savedMode.type, value: savedMode.value };
+    if (okQuote || okTime || okWords) mode = { type: savedMode.type, value: savedMode.value };
   } catch (error) { /* keep the default */ }
   markMode();
 }
@@ -543,42 +519,6 @@ function buildWords(list) {
   });
 }
 
-// Code: one row per line. Indentation is shown but not typed, and Enter types the line break.
-function buildCode(snippet) {
-  words = [];
-  wordEnds = [];
-  target = "";
-  const rows = snippet.split("\n");
-  rows.forEach((row, r) => {
-    const line = document.createElement("div");
-    line.className = "line";
-    line.style.setProperty("--indent", row.length - row.trimStart().length);
-    const tokens = row.trim().split(" ");
-    tokens.forEach((token, k) => {
-      const separator = k < tokens.length - 1 ? " " : r < rows.length - 1 ? "\n" : "";
-      const box = document.createElement("span");
-      box.className = "word";
-      for (const char of token + separator) {
-        const span = document.createElement("span");
-        span.textContent = char === "\n" ? "\u21b5" : char;
-        if (char === " ") span.dataset.space = "1";
-        box.appendChild(span);
-        letters.push(span);
-        target += char;
-      }
-      words.push(token);
-      wordEnds.push(target.length);
-      line.appendChild(box);
-    });
-    textBox.appendChild(line);
-  });
-}
-
-function pickSnippet(lang) {
-  const list = (window.JUSTTYPE_SNIPPETS || {})[lang] || [];
-  return list.length ? list[Math.floor(Math.random() * list.length)] : "print(1)";
-}
-
 function newTest(reuse) {
   setItem(MODE_KEY, JSON.stringify(mode)); // remember the mode for next time
   clearInterval(timerId);
@@ -596,19 +536,16 @@ function newTest(reuse) {
   misses = {};
   document.body.classList.remove("typing");
 
-  const isCode = mode.type === "code";
-  stage.classList.toggle("code", isCode);
   let source = reuse; // set when coming back to an earlier test
   if (!source) {
-    source = isCode ? pickSnippet(mode.value) : mode.type === "practice" ? practiceWords() : mode.type === "quote" ? pickQuote(mode.value) : randomWords(mode.type === "time" ? 300 : mode.value);
+    source = mode.type === "practice" ? practiceWords() : mode.type === "quote" ? pickQuote(mode.value) : randomWords(mode.type === "time" ? 300 : mode.value);
     testLog.push({ type: mode.type, value: mode.value, words: source, caps: opts.caps, punct: opts.punct });
     if (testLog.length > 50) testLog.shift();
     logIndex = testLog.length - 1;
   }
   textBox.innerHTML = "";
   letters = [];
-  if (isCode) buildCode(source);
-  else buildWords(source);
+  buildWords(source);
   letters[0].classList.add("current");
 
   stage.hidden = false;
@@ -753,9 +690,8 @@ function finish(stoppedTyping) {
   const invalidReason = accuracy < 50 ? "accuracy was under 50%." : rawWpm > 350 ? "the speed was unrealistically high." : "";
 
   // Personal best: compared with your earlier tests of the same mode and options
-  const isCode = mode.type === "code";
-  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === (!isCode && mode.type !== "quote" && opts.caps) && !!r.punct === (!isCode && mode.type !== "quote" && opts.punct);
-  const earlier = user ? (isCode ? codeRecords() : mode.type === "quote" ? quoteRecords() : userRecords()).filter(sameKind) : [];
+  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === (mode.type !== "quote" && opts.caps) && !!r.punct === (mode.type !== "quote" && opts.punct);
+  const earlier = user ? (mode.type === "quote" ? quoteRecords() : userRecords()).filter(sameKind) : [];
   const prevBest = earlier.length ? Math.max(...earlier.map((r) => r.wpm)) : null;
   const isPB = !stoppedTyping && !invalidReason && prevBest !== null && round2(wpm) > prevBest;
 
@@ -771,8 +707,8 @@ function finish(stoppedTyping) {
     wordsTyped,
     correctWords,
     misses,
-    caps: !isCode && mode.type !== "quote" && opts.caps,
-    punct: !isCode && mode.type !== "quote" && opts.punct
+    caps: mode.type !== "quote" && opts.caps,
+    punct: mode.type !== "quote" && opts.punct
   });
 
   $("r-wpm").textContent = Math.round(wpm);
@@ -991,14 +927,10 @@ function markMode() {
     b.classList.toggle("active", on);
     matched = matched || on;
   });
-  const isCode = mode.type === "code";
-  $("code-btn").classList.toggle("active", isCode);
-  $("langs").hidden = !isCode;
-  $("opt-caps").hidden = $("opt-punct").hidden = $("opts-divider").hidden = isCode || mode.type === "quote";
+  $("opt-caps").hidden = $("opt-punct").hidden = $("opts-divider").hidden = mode.type === "quote";
   markQuote(); // these only apply to words
-  document.querySelectorAll("#langs button").forEach((b) => b.classList.toggle("active", b.dataset.lang === mode.value));
   const custom = [...modeButtons].find((b) => b.dataset.value === "custom");
-  if (!matched && custom && !isCode && mode.type !== "quote" && mode.type !== "practice") {
+  if (!matched && custom && mode.type !== "quote" && mode.type !== "practice") {
     custom.classList.add("active");
     custom.textContent = "custom " + mode.value;
   }
@@ -1027,24 +959,6 @@ $("next-btn").addEventListener("click", (event) => { nextTest(); event.currentTa
 $("prev-btn").addEventListener("click", (event) => { previousTest(); event.currentTarget.blur(); });
 
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
-
-let lastLang = LANGS[getItem(LANG_KEY)] ? getItem(LANG_KEY) : "python";
-$("code-btn").addEventListener("click", (event) => {
-  mode = { type: "code", value: lastLang };
-  markMode();
-  event.currentTarget.blur();
-  newTest();
-});
-document.querySelectorAll("#langs button").forEach((button) => {
-  button.addEventListener("click", () => {
-    lastLang = button.dataset.lang;
-    setItem(LANG_KEY, lastLang);
-    mode = { type: "code", value: lastLang };
-    markMode();
-    button.blur();
-    newTest();
-  });
-});
 
 // A pill that glides to whichever button you hover, focus or tap
 function addGlide(group) {
@@ -1078,7 +992,7 @@ addGlide($("tools"));
 addGlide($("nav"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v26";
+$("ver").textContent += " \u00b7 code v27";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
