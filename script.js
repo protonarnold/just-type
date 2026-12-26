@@ -717,7 +717,7 @@ function finish(stoppedTyping) {
   $("r-time").textContent = (mode.type === "time" ? seconds : seconds.toFixed(1)) + "s";
   $("r-words").textContent = wordsTyped + " (" + correctWords + " correct)";
   showPB(isPB, isPB ? round2(wpm - prevBest) : 0);
-  $("r-author").textContent = mode.type === "quote" ? "\u2014 " + words.author : "";
+  $("r-author").textContent = mode.type === "quote" ? "\u2014 written by " + words.author : ""; afterResult();
   drawGraph(samples.concat({ wpm, raw: rawWpm }));
   const noteFor = (ok) => (ok
     ? "Saved to " + user + "'s stats."
@@ -992,7 +992,7 @@ addGlide($("tools"));
 addGlide($("nav"));
 
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v28";
+$("ver").textContent += " \u00b7 code v29";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
@@ -1001,7 +1001,7 @@ restoreMode();
 markOpts();
 setLoginMode("create");
 initQuotes();
-initExtras();
+initExtras(); initCommunity();
 $("pw-field").hidden = !CLOUD;
 $("login-note").textContent = CLOUD
   ? "Your account and stats work on any device. Usernames are lowercase."
