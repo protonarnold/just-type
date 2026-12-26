@@ -93,7 +93,7 @@ body.typing header, body.typing footer, body.typing #modes, body.typing #nav, bo
 #nav { display: flex; justify-content: center; gap: 0.75rem; margin-top: 2rem; }
 #nav button {
   font: inherit; font-size: 0.8125rem; color: var(--faint); background: none;
-  border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.55rem 1.1rem; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 999px; padding: 0.55rem 1.1rem; cursor: pointer;
   transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
 }
 #nav button:hover:not(:disabled) { color: var(--ink); border-color: var(--faint); }
@@ -153,7 +153,7 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v23"; }
+#ver::after { content: " \00b7  style v24"; }
 
 /* Caps Lock warning */
 #caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
@@ -239,3 +239,17 @@ body.loading header, body.loading main, body.loading footer { visibility: hidden
 :root #stage.code { --fs: clamp(1.05rem, 2.3vw, 1.5rem); }
 #stage.code #text { display: block; height: 9.5em; white-space: nowrap; }
 .line { display: flex; padding-left: calc(var(--indent, 0) * 1ch); }
+
+/* A pill that glides between the buttons you hover or tap (top right, and previous / next test) */
+#tools, #nav { position: relative; }
+#tools .ghost, #nav button { position: relative; z-index: 1; }
+.glide {
+  position: absolute; top: 0; left: 0; z-index: 0; border-radius: 999px; background: var(--chip); opacity: 0; pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.3, 0.9, 0.3, 1), width 240ms cubic-bezier(0.3, 0.9, 0.3, 1), height 240ms ease, opacity 160ms ease;
+}
+.glide.on { opacity: 1; }
+.glide.snap { transition: opacity 160ms ease; }
+@media (prefers-reduced-motion: reduce) { .glide { transition: opacity 160ms ease; } }
+
+/* Theme switch: the new colours ripple out from the button (the circle itself is animated in script.js) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

@@ -50,8 +50,22 @@ function applyTheme(theme) {
   $("theme-btn").textContent = theme === "dark" ? "light mode" : "dark mode";
   setItem(THEME_KEY, theme);
 }
+// Switching theme: the new colours spread out from the button like a ripple (browsers without support just switch)
+function switchTheme(next, button) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!document.startViewTransition || still || !button.getBoundingClientRect) { applyTheme(next); return; }
+  const r = button.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const transition = document.startViewTransition(() => applyTheme(next));
+  transition.ready.then(() => document.documentElement.animate(
+    { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
+    { duration: 650, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" }
+  )).catch(() => {});
+}
 $("theme-btn").addEventListener("click", (event) => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  switchTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", event.currentTarget);
   event.currentTarget.blur();
 });
 applyTheme(getItem(THEME_KEY) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
@@ -1024,8 +1038,39 @@ document.querySelectorAll("#langs button").forEach((button) => {
   });
 });
 
+// A pill that glides to whichever button you hover, focus or tap
+function addGlide(group) {
+  const pill = document.createElement("span");
+  pill.className = "glide";
+  group.appendChild(pill);
+  const move = (button) => {
+    const g = group.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    if (!pill.classList.contains("on")) pill.classList.add("snap"); // first appearance: no sliding in from the corner
+    pill.style.width = b.width + "px";
+    pill.style.height = b.height + "px";
+    pill.style.transform = "translate(" + (b.left - g.left) + "px, " + (b.top - g.top) + "px)";
+    void pill.offsetWidth;
+    pill.classList.remove("snap");
+    pill.classList.add("on");
+  };
+  const hide = () => pill.classList.remove("on");
+  group.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("pointerenter", () => move(button));
+    button.addEventListener("pointerdown", () => move(button));
+    button.addEventListener("focus", () => { if (button.matches(":focus-visible")) move(button); });
+    button.addEventListener("blur", () => { if (!group.matches(":hover")) hide(); });
+    // a button's text can change when clicked (light mode / dark mode), so measure again
+    button.addEventListener("click", () => requestAnimationFrame(() => requestAnimationFrame(() => { if (pill.classList.contains("on")) move(button); })));
+  });
+  group.addEventListener("pointerleave", hide);
+  group.addEventListener("pointerup", (event) => { if (event.pointerType && event.pointerType !== "mouse") setTimeout(hide, 280); });
+}
+addGlide($("tools"));
+addGlide($("nav"));
+
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v23";
+$("ver").textContent += " \u00b7 code v24";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
