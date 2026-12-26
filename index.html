@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Just Type</title>
+  <title>0x20</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body class="loading">
   <div id="loading">
-    <p class="load-logo">just<span>type</span><i class="load-caret"></i></p>
+    <p class="load-logo">0x<span>20</span><i class="load-caret"></i></p>
     <i class="load-bar"></i>
     <p id="load-tip" class="load-tip"></p>
   </div>
@@ -21,7 +21,7 @@
     setTimeout(function () { document.body.classList.remove("loading"); }, 4000); // safety: the loading screen can never get stuck
   </script>
   <header>
-    <a class="logo" href="./">just<span>type</span></a>
+    <a class="logo" href="./" title="ASCII 0x20 is the space bar">0x<span>20</span></a>
     <div class="tools">
       <button id="sound-btn" class="ghost" aria-pressed="false">sound: off</button>
       <button id="theme-btn" class="ghost">dark mode</button>
@@ -39,9 +39,18 @@
       <button data-type="words" data-value="10">10 words</button>
       <button data-type="words" data-value="25">25 words</button>
       <button data-type="words" data-value="custom">custom</button>
-      <span class="divider"></span>
+      <span class="divider" id="opts-divider"></span>
       <button type="button" id="opt-caps">capitals</button>
       <button type="button" id="opt-punct">punctuation</button>
+      <span class="divider"></span>
+      <button type="button" id="code-btn">code</button>
+    </div>
+    <div id="langs" hidden>
+      <button type="button" data-lang="python">python</button>
+      <button type="button" data-lang="java">java</button>
+      <button type="button" data-lang="c">c</button>
+      <button type="button" data-lang="cpp">c++</button>
+      <button type="button" data-lang="javascript">javascript</button>
     </div>
     <p id="status"></p>
     <div id="stage">
@@ -69,10 +78,10 @@
     <p id="hint"></p>
   </main>
 
-  <footer><span id="ver">page v22</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
+  <footer><span id="ver">page v23</span> &middot; Tab, then Enter, restarts &middot; Ctrl+Backspace erases a word</footer>
 
   <dialog id="login">
-    <p class="brand">just<span>type</span></p>
+    <p class="brand">0x<span>20</span></p>
     <p class="tagline">Track your speed. Beat your best.</p>
     <div class="tabs">
       <button type="button" id="tab-create" class="tab active">Create account</button>
@@ -107,6 +116,13 @@
         <tbody id="stats-rows"></tbody>
       </table>
     </div>
+    <h3>Code, by language</h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>language</th><th>tests</th><th>best wpm</th><th>avg wpm</th></tr></thead>
+        <tbody id="code-rows"></tbody>
+      </table>
+    </div>
     <div class="row">
       <button id="stats-close" class="primary">Close</button>
       <button id="logout" class="secondary">Log out</button>
@@ -125,8 +141,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
-  <script src="snippets.js?v=22"></script>
-  <script src="firebase-config.js?v=22"></script>
-  <script src="script.js?v=22"></script>
+  <script src="snippets.js?v=23"></script>
+  <script src="firebase-config.js?v=23"></script>
+  <script src="script.js?v=23"></script>
 </body>
 </html>

@@ -153,7 +153,7 @@ th { font-weight: 400; color: var(--faint); }
 #pw-field { margin-top: 1.25rem; }
 
 /* Version check shown in the footer: page + code + style */
-#ver::after { content: " \00b7  style v22"; }
+#ver::after { content: " \00b7  style v23"; }
 
 /* Caps Lock warning */
 #caps { position: absolute; top: -2rem; right: 0; padding: 0.15rem 0.6rem; font-size: 0.8125rem; color: var(--wrong); border: 1px solid color-mix(in srgb, var(--wrong) 45%, transparent); border-radius: 999px; }
@@ -231,3 +231,11 @@ body.loading header, body.loading main, body.loading footer { visibility: hidden
 
 /* Extra letters typed after the end of a word show up in red, right after the word */
 #text span.extra { color: var(--wrong); opacity: 0.85; }
+/* Coding mode */
+#langs { align-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; margin: -1.5rem 0 2rem; }
+#langs button { font: inherit; font-size: 0.8125rem; color: var(--faint); background: none; border: 0; border-radius: 0.375rem; padding: 0.3rem 0.6rem; cursor: pointer; }
+#langs button:hover { color: var(--ink); }
+#langs button.active, #modes #code-btn.active { color: var(--accent); }
+:root #stage.code { --fs: clamp(1.05rem, 2.3vw, 1.5rem); }
+#stage.code #text { display: block; height: 9.5em; white-space: nowrap; }
+.line { display: flex; padding-left: calc(var(--indent, 0) * 1ch); }

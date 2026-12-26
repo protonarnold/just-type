@@ -12,6 +12,8 @@ const RESULTS_KEY = "justtype-results";
 const THEME_KEY = "justtype-theme";
 const SOUND_KEY = "justtype-sound";
 const MODE_KEY = "justtype-mode";
+const LANG_KEY = "justtype-lang";
+const LANGS = { python: "python", java: "java", c: "c", cpp: "c++", javascript: "javascript" };
 
 const $ = (id) => document.getElementById(id);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -293,6 +295,26 @@ function userRecords() {
     [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped, r.target].every((n) => Number.isFinite(n)));
 }
 
+// Code tests are kept apart from word tests: speeds are not comparable
+function codeRecords() {
+  return (CLOUD ? cloudRecords : readArray(RESULTS_KEY)).filter((r) =>
+    r && (CLOUD || r.user === user) && r.mode === "code" && LANGS[r.target] &&
+    [r.wpm, r.rawWpm, r.accuracy, r.seconds, r.wordsTyped].every((n) => Number.isFinite(n)));
+}
+
+function codeRows() {
+  const rows = {};
+  codeRecords().forEach((r) => {
+    const row = rows[r.target] = rows[r.target] || { tests: 0, best: 0, total: 0 };
+    row.tests++;
+    row.best = Math.max(row.best, r.wpm);
+    row.total += r.wpm;
+  });
+  const one = (n) => Math.round(n * 10) / 10;
+  return Object.keys(rows).map((k) => "<tr><td>" + LANGS[k] + "</td><td>" + rows[k].tests + "</td><td>" + one(rows[k].best) +
+    "</td><td>" + one(rows[k].total / rows[k].tests) + "</td></tr>").join("");
+}
+
 function computeStats(records) {
   const sum = (key) => records.reduce((total, r) => total + r[key], 0);
   const avg = (key) => (records.length ? sum(key) / records.length : null);
@@ -337,7 +359,7 @@ function openStats() {
     ["average raw wpm", one(s.avgRaw)],
     ["average accuracy", s.avgAcc === null ? "—" : one(s.avgAcc) + "%"],
     ["time typing", fmtTime(s.seconds)],
-    ["day streak", streakDays(records)]
+    ["day streak", streakDays(records.concat(codeRecords()))]
   ];
   $("stats-title").textContent = user + "'s stats" + (statsLoadFailed ? " (some saved tests could not be loaded)" : "");
   $("stats-grid").innerHTML = items.map((i) => "<div><dt>" + i[0] + "</dt><dd>" + i[1] + "</dd></div>").join("");
@@ -355,6 +377,7 @@ function openStats() {
         (r.mode === "time" ? r.target + "s" : r.target + " words") + (r.caps ? " Aa" : "") + (r.punct ? " ,." : "") + "</td><td>" + r.wpm + "</td><td>" +
         r.rawWpm + "</td><td>" + r.accuracy + "%</td></tr>").join("")
     : '<tr><td colspan="5">No tests yet. Finish one to see it here.</td></tr>';
+  $("code-rows").innerHTML = codeRows() || '<tr><td colspan="4">No code tests yet.</td></tr>';
   $("stats").showModal();
 }
 
@@ -472,9 +495,71 @@ function restoreMode() {
     const savedMode = JSON.parse(getItem(MODE_KEY));
     const okTime = savedMode.type === "time" && [15, 30, 60].includes(savedMode.value);
     const okWords = savedMode.type === "words" && Number.isInteger(savedMode.value) && savedMode.value >= 10 && savedMode.value <= 500;
-    if (okTime || okWords) mode = { type: savedMode.type, value: savedMode.value };
+    const okCode = savedMode.type === "code" && Object.keys(LANGS).includes(savedMode.value);
+    if (okTime || okWords || okCode) mode = { type: savedMode.type, value: savedMode.value };
   } catch (error) { /* keep the default */ }
   markMode();
+}
+
+// Plain words: every word gets a box so the current word can be tracked
+function buildWords(list) {
+  words = list;
+  target = words.join(" ");
+  // wordEnds[i] = characters that must be typed for word i to count as finished (the word plus its space)
+  wordEnds = [];
+  let running = 0;
+  words.forEach((w, i) => {
+    running += w.length + (i < words.length - 1 ? 1 : 0);
+    wordEnds.push(running);
+  });
+  words.forEach((w, i) => {
+    const box = document.createElement("span");
+    box.className = "word";
+    for (const char of (i < words.length - 1 ? w + " " : w)) {
+      const span = document.createElement("span");
+      span.textContent = char;
+      if (char === " ") span.dataset.space = "1";
+      box.appendChild(span);
+      letters.push(span);
+    }
+    textBox.appendChild(box);
+  });
+}
+
+// Code: one row per line. Indentation is shown but not typed, and Enter types the line break.
+function buildCode(snippet) {
+  words = [];
+  wordEnds = [];
+  target = "";
+  const rows = snippet.split("\n");
+  rows.forEach((row, r) => {
+    const line = document.createElement("div");
+    line.className = "line";
+    line.style.setProperty("--indent", row.length - row.trimStart().length);
+    const tokens = row.trim().split(" ");
+    tokens.forEach((token, k) => {
+      const separator = k < tokens.length - 1 ? " " : r < rows.length - 1 ? "\n" : "";
+      const box = document.createElement("span");
+      box.className = "word";
+      for (const char of token + separator) {
+        const span = document.createElement("span");
+        span.textContent = char === "\n" ? "\u21b5" : char;
+        if (char === " ") span.dataset.space = "1";
+        box.appendChild(span);
+        letters.push(span);
+        target += char;
+      }
+      words.push(token);
+      wordEnds.push(target.length);
+      line.appendChild(box);
+    });
+    textBox.appendChild(line);
+  });
+}
+
+function pickSnippet(lang) {
+  const list = (window.JUSTTYPE_SNIPPETS || {})[lang] || [];
+  return list.length ? list[Math.floor(Math.random() * list.length)] : "print(1)";
 }
 
 function newTest(reuse) {
@@ -493,39 +578,19 @@ function newTest(reuse) {
   lastSampleKeys = 0;
   document.body.classList.remove("typing");
 
-  if (reuse) {
-    words = reuse; // coming back to an earlier test
-  } else {
-    words = randomWords(mode.type === "time" ? 300 : mode.value);
-    testLog.push({ type: mode.type, value: mode.value, words, caps: opts.caps, punct: opts.punct });
+  const isCode = mode.type === "code";
+  stage.classList.toggle("code", isCode);
+  let source = reuse; // set when coming back to an earlier test
+  if (!source) {
+    source = isCode ? pickSnippet(mode.value) : randomWords(mode.type === "time" ? 300 : mode.value);
+    testLog.push({ type: mode.type, value: mode.value, words: source, caps: opts.caps, punct: opts.punct });
     if (testLog.length > 50) testLog.shift();
     logIndex = testLog.length - 1;
   }
-  target = words.join(" ");
-
-  // wordEnds[i] = characters that must be typed for word i to count as finished (the word plus its space)
-  wordEnds = [];
-  let running = 0;
-  words.forEach((w, i) => {
-    running += w.length + (i < words.length - 1 ? 1 : 0);
-    wordEnds.push(running);
-  });
-
-  // Each word gets its own box, so the current word can be highlighted
   textBox.innerHTML = "";
   letters = [];
-  words.forEach((w, i) => {
-    const box = document.createElement("span");
-    box.className = "word";
-    for (const char of (i < words.length - 1 ? w + " " : w)) {
-      const span = document.createElement("span");
-      span.textContent = char;
-      if (char === " ") span.dataset.space = "1";
-      box.appendChild(span);
-      letters.push(span);
-    }
-    textBox.appendChild(box);
-  });
+  if (isCode) buildCode(source);
+  else buildWords(source);
   letters[0].classList.add("current");
 
   stage.hidden = false;
@@ -670,8 +735,9 @@ function finish(stoppedTyping) {
   const invalidReason = accuracy < 50 ? "accuracy was under 50%." : rawWpm > 350 ? "the speed was unrealistically high." : "";
 
   // Personal best: compared with your earlier tests of the same mode and options
-  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === opts.caps && !!r.punct === opts.punct;
-  const earlier = user ? userRecords().filter(sameKind) : [];
+  const isCode = mode.type === "code";
+  const sameKind = (r) => r.mode === mode.type && r.target === mode.value && !!r.caps === (!isCode && opts.caps) && !!r.punct === (!isCode && opts.punct);
+  const earlier = user ? (isCode ? codeRecords() : userRecords()).filter(sameKind) : [];
   const prevBest = earlier.length ? Math.max(...earlier.map((r) => r.wpm)) : null;
   const isPB = !stoppedTyping && !invalidReason && prevBest !== null && round2(wpm) > prevBest;
 
@@ -686,8 +752,8 @@ function finish(stoppedTyping) {
     seconds: round2(seconds),
     wordsTyped,
     correctWords,
-    caps: opts.caps,
-    punct: opts.punct
+    caps: !isCode && opts.caps,
+    punct: !isCode && opts.punct
   });
 
   $("r-wpm").textContent = Math.round(wpm);
@@ -731,7 +797,7 @@ function clearExtra() {
 
 function eraseOne() {
   if (clearExtra() || pos === 0) return;
-  if (target[pos - 1] === " ") {
+  if (mode.type !== "code" && target[pos - 1] === " ") {
     const previous = Array.from(letters[pos - 1].parentElement.children);
     if (previous.every((l) => l.classList.contains("correct") && !l.dataset.extra)) return; // that word is done
   }
@@ -746,7 +812,7 @@ function eraseOne() {
   letters[pos].className = "current";
 }
 function eraseWord() {
-  while (pos > 0 && target[pos - 1] !== " ") eraseOne();
+  while (pos > 0 && target[pos - 1] !== " " && target[pos - 1] !== "\n") eraseOne();
 }
 
 // Warn when Caps Lock is on, because the words are lowercase
@@ -794,9 +860,10 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key.length !== 1) return; // only letters, numbers, punctuation, space
+  const key = mode.type === "code" && event.key === "Enter" ? "\n" : event.key; // in code mode Enter types a line break
+  if (key.length !== 1) return; // only letters, numbers, punctuation, space
   event.preventDefault();
-  typeKey(event.key);
+  typeKey(key);
 });
 
 // Type one character (from the keyboard handler above, or from a phone keyboard below)
@@ -807,7 +874,8 @@ function typeKey(key) {
   const w = countFinishedWords();
   const start = w > 0 ? wordEnds[w - 1] : 0;
   const wordEnd = start + words[w].length;
-  const isSpace = key === " ";
+  const code = mode.type === "code";
+  const isSpace = key === " " && !code; // in code mode the space bar is an ordinary key
 
   if (isSpace && pos === start) return; // a space before typing anything in a word does nothing
 
@@ -819,7 +887,7 @@ function typeKey(key) {
   if (timeIsUp()) { finish(); return; } // too late: ignore this key
   lastKeyTime = performance.now();
 
-  const isExtra = !isSpace && pos === wordEnd && wordEnd < target.length;
+  const isExtra = !code && !isSpace && pos === wordEnd && wordEnd < target.length;
   if (isExtra && letters[pos].parentElement.querySelectorAll(".extra").length >= 10) return; // too many extras: ignore
 
   playClick(isSpace);
@@ -902,8 +970,13 @@ function markMode() {
     b.classList.toggle("active", on);
     matched = matched || on;
   });
+  const isCode = mode.type === "code";
+  $("code-btn").classList.toggle("active", isCode);
+  $("langs").hidden = !isCode;
+  $("opt-caps").hidden = $("opt-punct").hidden = $("opts-divider").hidden = isCode; // these only apply to words
+  document.querySelectorAll("#langs button").forEach((b) => b.classList.toggle("active", b.dataset.lang === mode.value));
   const custom = [...modeButtons].find((b) => b.dataset.value === "custom");
-  if (!matched && custom) {
+  if (!matched && custom && !isCode) {
     custom.classList.add("active");
     custom.textContent = "custom " + mode.value;
   }
@@ -933,8 +1006,26 @@ $("prev-btn").addEventListener("click", (event) => { previousTest(); event.curre
 
 document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
+let lastLang = LANGS[getItem(LANG_KEY)] ? getItem(LANG_KEY) : "python";
+$("code-btn").addEventListener("click", (event) => {
+  mode = { type: "code", value: lastLang };
+  markMode();
+  event.currentTarget.blur();
+  newTest();
+});
+document.querySelectorAll("#langs button").forEach((button) => {
+  button.addEventListener("click", () => {
+    lastLang = button.dataset.lang;
+    setItem(LANG_KEY, lastLang);
+    mode = { type: "code", value: lastLang };
+    markMode();
+    button.blur();
+    newTest();
+  });
+});
+
 // ===== Start =====
-$("ver").textContent += " \u00b7 code v22";
+$("ver").textContent += " \u00b7 code v23";
 window.addEventListener("resize", scrollToCaret);
 document.fonts.ready.then(scrollToCaret);
 
